@@ -43,8 +43,8 @@ export function CreateUserModal({
       return;
     }
 
-    if (password.length < 6) {
-      setError("La contraseña debe tener al menos 6 caracteres.");
+    if (password.length < 8 || password.length > 72) {
+      setError("La contraseña debe tener entre 8 y 72 caracteres.");
       return;
     }
 
@@ -131,7 +131,7 @@ export function CreateUserModal({
 
           <PasswordInput
             label="Contraseña"
-            placeholder="Mínimo 6 caracteres"
+            placeholder="Mínimo 8 caracteres"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
