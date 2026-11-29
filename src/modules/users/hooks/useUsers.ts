@@ -1,10 +1,28 @@
 import { useState, useEffect } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "../../../config/supabase";
 import { type Perfil } from "../../auth/hooks/useAuth";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+interface CrearUsuarioResponse {
+  ok?: boolean;
+  id?: string;
+  error?: string;
+}
+
+// Extrae el mensaje que devuelve la Edge Function (cuerpo JSON `{ error }`) para mostrarlo
+// en el formulario; ante fallos de red u otros, usa un mensaje genérico.
+async function mensajeDeErrorFuncion(error: unknown): Promise<string> {
+  if (error instanceof FunctionsHttpError) {
+    try {
+      const body = (await error.context.json()) as CrearUsuarioResponse;
+      if (body?.error) return body.error;
+    } catch {
+      // Cuerpo no JSON: se usa el mensaje genérico.
+    }
+    return "No se pudo crear el usuario. Intenta de nuevo.";
+  }
+  return "No se pudo contactar el servicio de creación de usuarios. Revisa tu conexión.";
+}
 
 export function useUsers() {
   const [usuarios, setUsuarios] = useState<Perfil[]>([]);
@@ -57,46 +75,18 @@ export function useUsers() {
   ) => {
     setLoading(true);
     try {
-      // 1. Instanciamos un cliente de Supabase temporal sin persistencia de sesión
-      const tempSupabase = createClient(supabaseUrl, supabaseAnonKey, {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-          detectSessionInUrl: false,
-          storage: {
-            getItem: () => null,
-            setItem: () => {},
-            removeItem: () => {},
-          },
+      // La Edge Function verifica que el solicitante sea Administrador y crea la cuenta
+      // de Auth y su perfil de forma atómica (el registro público está deshabilitado).
+      const { error } = await supabase.functions.invoke<CrearUsuarioResponse>("crear-usuario", {
+        body: {
+          nombres: nombres.trim(),
+          email: email.trim(),
+          password,
+          rol,
         },
       });
 
-      // 2. Registramos la cuenta en Supabase Auth
-      const { data: authData, error: authError } = await tempSupabase.auth.signUp({
-        email: email.trim(),
-        password: password.trim(),
-        options: {
-          data: {
-            nombres: nombres.trim(),
-          },
-        },
-      });
-
-      if (authError) throw authError;
-      if (!authData.user) throw new Error("No se pudo crear el usuario en Auth.");
-
-      // 3. Insertar el perfil en public.perfiles
-      const { error: perfilError } = await supabase
-        .from("perfiles")
-        .insert([
-          {
-            id: authData.user.id,
-            nombres: nombres.trim(),
-            rol: rol,
-          },
-        ]);
-
-      if (perfilError) throw perfilError;
+      if (error) throw new Error(await mensajeDeErrorFuncion(error));
 
       await fetchUsuarios();
     } catch (err) {
