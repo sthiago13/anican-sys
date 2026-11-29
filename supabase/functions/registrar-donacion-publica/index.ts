@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { resolveClientIp } from "./client-ip.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -32,11 +33,13 @@ Deno.serve(async (request) => {
 
   try {
     const payload = await request.json();
-    const origin = request.headers.get("cf-connecting-ip")
-      ?? request.headers.get("x-real-ip")
-      ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-      ?? "unknown";
-    const ipHash = await hashOrigin(origin);
+    // Solo se confía en x-anican-client-ip si el proxy de la landing presenta
+    // DONATION_PROXY_SECRET; nunca se registra el secreto ni la IP en logs.
+    const origin = await resolveClientIp(request.headers, Deno.env.get("DONATION_PROXY_SECRET"));
+    if (origin.reason) {
+      console.warn("Public donation proxy headers ignored:", origin.reason);
+    }
+    const ipHash = await hashOrigin(origin.ip);
 
     const { data, error } = await supabase.rpc("registrar_donacion_publica", {
       p_ip_hash: ipHash,
