@@ -75,6 +75,39 @@ pnpm exec supabase functions deploy registrar-donacion-publica
 
 El `SUPABASE_SERVICE_ROLE_KEY` es inyectado por Supabase en la Edge Function y nunca debe configurarse en Vercel, el navegador ni GitHub Actions.
 
+### IP real del donante a través del proxy de la landing
+
+La landing llama a `registrar-donacion-publica` desde su endpoint serverless de Vercel, así que la IP de conexión es la de salida de Vercel y todos los donantes compartirían el mismo cupo del rate limit (5 donaciones por hora por origen). Para evitarlo, el proxy reenvía la IP real del donante y se autentica con un secreto compartido:
+
+| Cabecera | Contenido |
+| --- | --- |
+| `x-anican-client-ip` | IP real del donante (IPv4 o IPv6). |
+| `x-anican-proxy-secret` | Valor de `DONATION_PROXY_SECRET`. |
+
+La Edge Function solo usa `x-anican-client-ip` si `DONATION_PROXY_SECRET` está configurado (mínimo 32 caracteres), el secreto recibido coincide (comparación en tiempo constante) y la IP tiene un formato válido. En cualquier otro caso ignora la cabecera y usa la IP de conexión, por lo que un cliente externo no puede falsificarla para evadir el límite. Los rechazos se registran solo con el motivo (`weak_secret`, `invalid_secret`, `invalid_client_ip`), nunca con el secreto.
+
+Despliegue (debe hacerse junto con el cambio de la landing que envía las cabeceras):
+
+```bash
+# 1. Generar un secreto aleatorio (guárdalo en un gestor de contraseñas)
+openssl rand -hex 32
+
+# 2. Configurarlo en Supabase y desplegar la función
+pnpm exec supabase secrets set DONATION_PROXY_SECRET="<secreto-generado>"
+pnpm exec supabase functions deploy registrar-donacion-publica
+```
+
+3. Configura el mismo valor como variable privada `DONATION_PROXY_SECRET` en Vercel (proyecto `anican-landing`, sin prefijo `PUBLIC_`) y redepliega la landing.
+
+Para rotar el secreto, actualízalo primero en Supabase y luego en Vercel; durante el intervalo las donaciones siguen funcionando, pero con el cupo compartido de la IP de Vercel.
+
+Pruebas de la resolución de IP (`client-ip.ts`), ejecutables con Deno o con Node 22.6+:
+
+```bash
+deno test supabase/functions/registrar-donacion-publica/
+node --test supabase/functions/registrar-donacion-publica/client-ip.test.ts
+```
+
 ## Pruebas RLS con JWT
 
 La prueba remota usa únicamente la clave `anon` y credenciales temporales de un Voluntario y un Administrador. El script carga automáticamente `.env.local` y acepta `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ADMIN_EMAIL` y `ADMIN_PASSWORD` desde ese archivo.
