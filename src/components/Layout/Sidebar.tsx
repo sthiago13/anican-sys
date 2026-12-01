@@ -18,6 +18,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '../UI/ConfirmModal';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../modules/auth/hooks/useAuth';
+import { usePermissions } from '../../modules/auth/hooks/usePermissions';
 import { useBranding } from '../../modules/settings/hooks/useBranding';
 
 const RibbonIcon = ({ size = 22, color = '#ffffff' }: { size?: number; color?: string }) => (
@@ -54,7 +55,7 @@ export const Sidebar: React.FC = () => {
     return parts[0].slice(0, 2).toUpperCase();
   };
 
-  const esAdmin = perfil?.rol === 'Administrador';
+  const { canViewCaja, canManageUsers } = usePermissions();
 
   const menuItems = [
     { value: '/', label: 'Panel de Control', icon: <IconDashboard size={18} stroke={1.5} /> },
@@ -63,10 +64,10 @@ export const Sidebar: React.FC = () => {
     { value: '/registro', label: 'Nuevo Registro', icon: <IconUserPlus size={18} stroke={1.5} /> },
     { value: '/diagnosticos', label: 'Diagnósticos', icon: <IconStethoscope size={18} stroke={1.5} /> },
     { value: '/donaciones', label: 'Donaciones', icon: <IconHeartHandshake size={18} stroke={1.5} /> },
-    ...(esAdmin ? [{ value: '/caja', label: 'Caja', icon: <IconWallet size={18} stroke={1.5} /> }] : []),
+    ...(canViewCaja ? [{ value: '/caja', label: 'Caja', icon: <IconWallet size={18} stroke={1.5} /> }] : []),
     { value: '/reportes', label: 'Reportes', icon: <IconPresentationAnalytics size={18} stroke={1.5} /> },
     { value: '/ayudas', label: 'Catálogo de Ayudas', icon: <IconClipboardList size={18} stroke={1.5} /> },
-    ...(esAdmin ? [{ value: '/usuarios', label: 'Usuarios', icon: <IconShieldLock size={18} stroke={1.5} /> }] : []),
+    ...(canManageUsers ? [{ value: '/usuarios', label: 'Usuarios', icon: <IconShieldLock size={18} stroke={1.5} /> }] : []),
     { value: '/configuracion', label: 'Configuración', icon: <IconSettings size={18} stroke={1.5} /> },
   ];
 

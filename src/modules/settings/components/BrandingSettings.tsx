@@ -23,11 +23,11 @@ import {
 } from '@tabler/icons-react';
 import { Button } from '../../../components/UI/Button';
 import { useBranding } from '../hooks/useBranding';
-import { useAuth } from '../../auth/hooks/useAuth';
+import { usePermissions } from '../../auth/hooks/usePermissions';
 
 export const BrandingSettings: React.FC = () => {
   const { branding, loading, updateBranding, uploadImage } = useBranding();
-  const { perfil } = useAuth();
+  const { canManageBranding: esAdministrador } = usePermissions();
 
   const [nombreFundacion, setNombreFundacion] = useState('');
   const [rif, setRif] = useState('');
@@ -41,8 +41,6 @@ export const BrandingSettings: React.FC = () => {
   const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const esAdministrador = perfil?.rol === 'Administrador';
 
   useEffect(() => {
     if (branding) {

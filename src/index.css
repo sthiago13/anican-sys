@@ -248,6 +248,33 @@ p {
   box-shadow: inset 3px 0 0 var(--anican-naranja) !important;
 }
 
+/* Badges interactivos en tablas */
+.anican-clickable-badge {
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.anican-clickable-badge:hover {
+  transform: translateY(-1px);
+  background-color: rgba(245, 139, 5, 0.22);
+  border-color: var(--anican-naranja);
+  box-shadow: var(--anican-shadow-sm);
+}
+
+[data-mantine-color-scheme="dark"] .anican-clickable-badge:hover {
+  background-color: rgba(245, 139, 5, 0.28);
+}
+
+.anican-clickable-badge:active {
+  transform: translateY(0);
+}
+
+.anican-clickable-badge:focus-visible {
+  outline: 2px solid var(--anican-naranja);
+  outline-offset: 2px;
+}
+
 /* =============================================
    Estilos de Búsqueda y Filtros Destacados
    ============================================= */

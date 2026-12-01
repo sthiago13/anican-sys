@@ -70,12 +70,19 @@ export function useDiagnostics() {
   const handleDeleteDiagnostico = async (id: string) => {
     setLoading(true);
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("diagnosticos")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw Object.assign(
+          new Error("No tienes permisos para eliminar diagnósticos."),
+          { code: "42501" }
+        );
+      }
       await fetchDiagnostics();
     } catch (err) {
       console.error("Error al eliminar diagnóstico:", err);

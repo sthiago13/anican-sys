@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { Stack, Title, Text, Card, Group, Table, ActionIcon, Center, Loader, Tooltip } from "@mantine/core";
-import { IconPlus, IconEdit, IconTrash } from "@tabler/icons-react";
+import { Stack, Title, Text, Card, Group, Table, ActionIcon, Center, Loader, Tooltip, Alert } from "@mantine/core";
+import { IconPlus, IconEdit, IconTrash, IconAlertCircle } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { SearchInput } from "../../../components/UI/SearchInput";
 import { useDiagnostics } from "../hooks/useDiagnostics";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { DiagnosticoModal } from "./DiagnosticoModal";
 import { ConfirmModal } from "../../../components/UI/ConfirmModal";
 import { type Diagnostico } from "../../patients/types";
 
 export function DiagnosticsView() {
+  const { canManageCatalogs } = usePermissions();
   const {
     diagnosticos,
     loading,
@@ -20,6 +22,7 @@ export function DiagnosticsView() {
   const [modalOpened, setModalOpened] = useState(false);
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [selectedDiag, setSelectedDiag] = useState<Diagnostico | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredDiagnosticos = diagnosticos.filter((d) =>
     d.nombre.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -43,12 +46,30 @@ export function DiagnosticsView() {
 
   const handleConfirmDelete = async () => {
     if (selectedDiag) {
+      setDeleteError(null);
       try {
         await handleDeleteDiagnostico(selectedDiag.id);
         setDeleteModalOpened(false);
         setSelectedDiag(null);
       } catch (err) {
-        alert("No se pudo eliminar el diagnóstico. Es posible que esté asociado a pacientes existentes.");
+        const errObj = (typeof err === "object" && err !== null ? err : {}) as {
+          code?: string;
+          message?: string;
+        };
+        const errMsg = (errObj.message || "").toLowerCase();
+        const isPermissionError =
+          errObj.code === "42501" ||
+          errMsg.includes("row-level security") ||
+          errMsg.includes("permisos");
+        const isForeignKeyError = errObj.code === "23503";
+        const message = isPermissionError
+          ? "No tienes permisos para eliminar diagnósticos."
+          : isForeignKeyError
+          ? "No se pudo eliminar el diagnóstico porque está asociado a pacientes existentes."
+          : errObj.message || "No se pudo eliminar el diagnóstico. Intenta nuevamente.";
+        setDeleteError(message);
+        setDeleteModalOpened(false);
+        setSelectedDiag(null);
       }
     }
   };
@@ -70,13 +91,27 @@ export function DiagnosticsView() {
             Administra los tipos de diagnóstico del sistema Anican
           </Text>
         </div>
-        <Button
-          leftSection={<IconPlus size={16} />}
-          onClick={handleAddNew}
-        >
-          Nuevo Diagnóstico
-        </Button>
+        {canManageCatalogs && (
+          <Button
+            leftSection={<IconPlus size={16} />}
+            onClick={handleAddNew}
+          >
+            Nuevo Diagnóstico
+          </Button>
+        )}
       </Group>
+
+      {deleteError && (
+        <Alert
+          icon={<IconAlertCircle size={16} />}
+          color="red"
+          variant="light"
+          withCloseButton
+          onClose={() => setDeleteError(null)}
+        >
+          {deleteError}
+        </Alert>
+      )}
 
       <Card withBorder radius="md" p="lg" shadow="xs">
         <Group justify="space-between" mb="md" align="center">
@@ -98,15 +133,17 @@ export function DiagnosticsView() {
             <Table striped highlightOnHover verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th style={{ width: "40%" }}>Nombre del Diagnóstico</Table.Th>
-                  <Table.Th style={{ width: "45%" }}>Descripción</Table.Th>
-                  <Table.Th style={{ width: "15%", textAlign: "right" }}>Acciones</Table.Th>
+                  <Table.Th style={{ width: canManageCatalogs ? "40%" : "45%" }}>Nombre del Diagnóstico</Table.Th>
+                  <Table.Th style={{ width: canManageCatalogs ? "45%" : "55%" }}>Descripción</Table.Th>
+                  {canManageCatalogs && (
+                    <Table.Th style={{ width: "15%", textAlign: "right" }}>Acciones</Table.Th>
+                  )}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {filteredDiagnosticos.length === 0 ? (
                   <Table.Tr>
-                    <Table.Td colSpan={3}>
+                    <Table.Td colSpan={canManageCatalogs ? 3 : 2}>
                       <Text ta="center" py="xl" c="dimmed">
                         {searchQuery ? "No se encontraron diagnósticos que coincidan con la búsqueda." : "No hay diagnósticos registrados."}
                       </Text>
@@ -125,34 +162,38 @@ export function DiagnosticsView() {
                           {diag.descripcion || "—"}
                         </Text>
                       </Table.Td>
-                      <Table.Td>
-                        <Group gap={4} justify="flex-end">
-                          <Tooltip label="Editar diagnóstico" position="top" withArrow>
-                            <ActionIcon
-                              variant="subtle"
-                              color="blue"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEdit(diag);
-                              }}
-                            >
-                              <IconEdit size={16} />
-                            </ActionIcon>
-                          </Tooltip>
-                          <Tooltip label="Eliminar diagnóstico" position="top" withArrow>
-                            <ActionIcon
-                              variant="subtle"
-                              color="red"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteClick(diag);
-                              }}
-                            >
-                              <IconTrash size={16} />
-                            </ActionIcon>
-                          </Tooltip>
-                        </Group>
-                      </Table.Td>
+                      {canManageCatalogs && (
+                        <Table.Td>
+                          <Group gap={4} justify="flex-end">
+                            <Tooltip label="Editar diagnóstico" position="top" withArrow>
+                              <ActionIcon
+                                variant="subtle"
+                                color="blue"
+                                aria-label="Editar diagnóstico"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEdit(diag);
+                                }}
+                              >
+                                <IconEdit size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                            <Tooltip label="Eliminar diagnóstico" position="top" withArrow>
+                              <ActionIcon
+                                variant="subtle"
+                                color="red"
+                                aria-label="Eliminar diagnóstico"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteClick(diag);
+                                }}
+                              >
+                                <IconTrash size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          </Group>
+                        </Table.Td>
+                      )}
                     </Table.Tr>
                   ))
                 )}
@@ -162,22 +203,26 @@ export function DiagnosticsView() {
         )}
       </Card>
 
-      <DiagnosticoModal
-        opened={modalOpened}
-        onClose={() => setModalOpened(false)}
-        diagnostico={selectedDiag}
-        onSave={handleSaveDiagnostico}
-      />
+      {canManageCatalogs && (
+        <>
+          <DiagnosticoModal
+            opened={modalOpened}
+            onClose={() => setModalOpened(false)}
+            diagnostico={selectedDiag}
+            onSave={handleSaveDiagnostico}
+          />
 
-      <ConfirmModal
-        opened={deleteModalOpened}
-        onClose={() => setDeleteModalOpened(false)}
-        onConfirm={handleConfirmDelete}
-        title="Eliminar Diagnóstico"
-        message="¿Estás seguro de que deseas eliminar este diagnóstico? Esta acción no se puede deshacer y fallará si hay pacientes asociados a él."
-        confirmLabel="Eliminar"
-        confirmColor="red"
-      />
+          <ConfirmModal
+            opened={deleteModalOpened}
+            onClose={() => setDeleteModalOpened(false)}
+            onConfirm={handleConfirmDelete}
+            title="Eliminar Diagnóstico"
+            message="¿Estás seguro de que deseas eliminar este diagnóstico? Esta acción no se puede deshacer y fallará si hay pacientes asociados a él."
+            confirmLabel="Eliminar"
+            confirmColor="red"
+          />
+        </>
+      )}
     </Stack>
   );
 }

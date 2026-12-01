@@ -17,7 +17,6 @@ import {
   IconPrinter,
   IconFileSpreadsheet,
   IconCalendar,
-  IconArrowLeft,
   IconTrendingUp,
   IconTrendingDown,
   IconHeartHandshake,
@@ -25,7 +24,6 @@ import {
   IconClipboardList,
   IconUsers,
 } from "@tabler/icons-react";
-import { useNavigate } from "react-router-dom";
 import { StatCard } from "../../../components/UI/StatCard";
 import { useReportsData } from "../hooks/useReportsData";
 import { useBranding } from "../../settings/hooks/useBranding";
@@ -38,7 +36,6 @@ import { exportToCSV, type ColumnDefinition } from "../../../utils/exportUtils";
 import { type ReportFinancialPoint } from "../types";
 
 export const ReportsView: React.FC = () => {
-  const navigate = useNavigate();
   const { branding } = useBranding();
   const {
     loading,
@@ -59,9 +56,14 @@ export const ReportsView: React.FC = () => {
   } = useReportsData();
 
   // Estados locales temporales para retrasar la actualización de filtros
-  const [tempFechaInicio, setTempFechaInicio] = React.useState<Date | null>(fechaInicio);
+  const [tempFechaInicio, setTempFechaInicio] = React.useState<Date | null>(
+    fechaInicio,
+  );
   const [tempFechaFin, setTempFechaFin] = React.useState<Date | null>(fechaFin);
-  const [prevFechas, setPrevFechas] = React.useState({ inicio: fechaInicio, fin: fechaFin });
+  const [prevFechas, setPrevFechas] = React.useState({
+    inicio: fechaInicio,
+    fin: fechaFin,
+  });
 
   if (fechaInicio !== prevFechas.inicio || fechaFin !== prevFechas.fin) {
     setPrevFechas({ inicio: fechaInicio, fin: fechaFin });
@@ -71,7 +73,12 @@ export const ReportsView: React.FC = () => {
 
   // Función para exportar a Excel consolidando múltiples reportes en pestañas estructuradas
   const handleExportExcel = () => {
-    if (financialsChartData.length === 0 && categoriesChartData.length === 0 && diagnosticsDemographics.length === 0) return;
+    if (
+      financialsChartData.length === 0 &&
+      categoriesChartData.length === 0 &&
+      diagnosticsDemographics.length === 0
+    )
+      return;
 
     const wb = utils.book_new();
 
@@ -101,12 +108,24 @@ export const ReportsView: React.FC = () => {
       ["Fecha de Generación:", dayjs().format("DD/MM/YYYY hh:mm A")],
       ["", ""],
       ["Métrica", "Valor"],
-      ["Donaciones Recibidas (Ingresos)", `$ ${summary.totalIngresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`],
-      ["Ayudas Entregadas (Inversión)", `$ ${summary.totalEgresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`],
-      ["Balance Neto", `$ ${summary.balanceNetoUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`],
+      [
+        "Donaciones Recibidas (Ingresos)",
+        `$ ${summary.totalIngresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+      ],
+      [
+        "Ayudas Entregadas (Inversión)",
+        `$ ${summary.totalEgresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+      ],
+      [
+        "Balance Neto",
+        `$ ${summary.balanceNetoUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+      ],
       ["Niños Beneficiados (Periodo)", summary.pacientesUnicosBeneficiados],
-      ["Volumen de Ayudas Otorgadas", `${summary.ayudasTotalesEntregadas} unidades`],
-      ["Total Pacientes Activos", pacientesTotales]
+      [
+        "Volumen de Ayudas Otorgadas",
+        `${summary.ayudasTotalesEntregadas} unidades`,
+      ],
+      ["Total Pacientes Activos", pacientesTotales],
     ];
     const wsResumen = utils.aoa_to_sheet(resumenData);
     wsResumen["!cols"] = autoFitColumns(resumenData);
@@ -130,11 +149,17 @@ export const ReportsView: React.FC = () => {
 
     // Hoja 3: Distribución de Ayudas
     if (categoriesChartData.length > 0) {
-      const totalCat = categoriesChartData.reduce((sum, item) => sum + item.value, 0);
+      const totalCat = categoriesChartData.reduce(
+        (sum, item) => sum + item.value,
+        0,
+      );
       const catData = [
         ["Categoría de Ayuda", "Total Invertido (USD)", "Porcentaje (%)"],
         ...categoriesChartData.map((item) => {
-          const porcentaje = totalCat > 0 ? Number(((item.value / totalCat) * 100).toFixed(2)) : 0;
+          const porcentaje =
+            totalCat > 0
+              ? Number(((item.value / totalCat) * 100).toFixed(2))
+              : 0;
           return [item.name, item.value, porcentaje];
         }),
       ];
@@ -145,11 +170,21 @@ export const ReportsView: React.FC = () => {
 
     // Hoja 4: Demografía por Diagnóstico
     if (diagnosticsDemographics.length > 0) {
-      const totalDiag = diagnosticsDemographics.reduce((sum, d) => sum + d.cantidad, 0);
+      const totalDiag = diagnosticsDemographics.reduce(
+        (sum, d) => sum + d.cantidad,
+        0,
+      );
       const diagData = [
-        ["Diagnóstico Oncopedíatrico", "Pacientes Activos (Niños)", "Porcentaje (%)"],
+        [
+          "Diagnóstico Oncopedíatrico",
+          "Pacientes Activos (Niños)",
+          "Porcentaje (%)",
+        ],
         ...diagnosticsDemographics.map((item) => {
-          const pct = totalDiag > 0 ? Number(((item.cantidad / totalDiag) * 100).toFixed(2)) : 0;
+          const pct =
+            totalDiag > 0
+              ? Number(((item.cantidad / totalDiag) * 100).toFixed(2))
+              : 0;
           return [item.label, item.cantidad, pct];
         }),
       ];
@@ -167,7 +202,10 @@ export const ReportsView: React.FC = () => {
         ["", ""],
         ["DISTRIBUCIÓN POR SEXO", "CANTIDAD", "PORCENTAJE (%)"],
         ...sexDemographics.map((item) => {
-          const pct = totalSex > 0 ? Number(((item.cantidad / totalSex) * 100).toFixed(2)) : 0;
+          const pct =
+            totalSex > 0
+              ? Number(((item.cantidad / totalSex) * 100).toFixed(2))
+              : 0;
           return [item.label, item.cantidad, pct];
         }),
       ];
@@ -177,7 +215,10 @@ export const ReportsView: React.FC = () => {
     }
 
     // Descargar el libro .xlsx consolidado
-    writeFile(wb, `reporte_gestion_anican_${dayjs().format("YYYY-MM-DD")}.xlsx`);
+    writeFile(
+      wb,
+      `reporte_gestion_anican_${dayjs().format("YYYY-MM-DD")}.xlsx`,
+    );
   };
 
   // Función para exportar los datos financieros a CSV reutilizando exportToCSV centralizado
@@ -188,10 +229,17 @@ export const ReportsView: React.FC = () => {
       { header: "Periodo", accessor: (item) => item.periodo },
       { header: "Ingresos Recibidos (USD)", accessor: (item) => item.ingresos },
       { header: "Egresos Entregados (USD)", accessor: (item) => item.egresos },
-      { header: "Balance Neto (USD)", accessor: (item) => Number((item.ingresos - item.egresos).toFixed(2)) },
+      {
+        header: "Balance Neto (USD)",
+        accessor: (item) => Number((item.ingresos - item.egresos).toFixed(2)),
+      },
     ];
 
-    exportToCSV(financialsChartData, columns, `reporte_financiero_${dayjs().format("YYYY-MM-DD")}`);
+    exportToCSV(
+      financialsChartData,
+      columns,
+      `reporte_financiero_${dayjs().format("YYYY-MM-DD")}`,
+    );
   };
 
   // Acción para imprimir el reporte en formato PDF
@@ -245,7 +293,11 @@ export const ReportsView: React.FC = () => {
           MEMBRETE DE IMPRESIÓN (Invisible en pantalla, visible en PDF)
           ------------------------------------------------------------- */}
       <Box className="print-header" style={{ display: "none" }} mb="xl">
-        <Group justify="space-between" align="flex-start" style={{ borderBottom: "2px solid #1a365d", paddingBottom: 15 }}>
+        <Group
+          justify="space-between"
+          align="flex-start"
+          style={{ borderBottom: "2px solid #1a365d", paddingBottom: 15 }}
+        >
           <Group gap="md" align="center">
             {branding.logo_url && (
               <img
@@ -255,14 +307,19 @@ export const ReportsView: React.FC = () => {
               />
             )}
             <div>
-              <Title order={1} style={{ color: "#1a365d", fontSize: 22, fontWeight: 800 }}>
+              <Title
+                order={1}
+                style={{ color: "#1a365d", fontSize: 22, fontWeight: 800 }}
+              >
                 {branding.nombre_fundacion || "FUNDACIÓN ANICAN"}
               </Title>
               <Text size="sm" fw={600} style={{ color: "#e07e00" }}>
                 Ayuda a Niños con Cáncer
               </Text>
               <Text size="xs" c="dimmed">
-                R.I.F: {branding.rif || "J-00000000-0"} {branding.direccion ? `| ${branding.direccion}` : ""} {branding.correo ? `| ${branding.correo}` : ""}
+                R.I.F: {branding.rif || "J-00000000-0"}{" "}
+                {branding.direccion ? `| ${branding.direccion}` : ""}{" "}
+                {branding.correo ? `| ${branding.correo}` : ""}
               </Text>
             </div>
           </Group>
@@ -286,16 +343,6 @@ export const ReportsView: React.FC = () => {
       <Group justify="space-between" align="center" className="no-print">
         <div>
           <Group gap="xs">
-            <Button
-              variant="subtle"
-              color="gray"
-              leftSection={<IconArrowLeft size={16} />}
-              onClick={() => navigate("/")}
-              styles={{ root: { padding: "0 8px" } }}
-            >
-              Volver
-            </Button>
-            <Divider orientation="vertical" />
             <div>
               <Title
                 order={1}
@@ -307,7 +354,8 @@ export const ReportsView: React.FC = () => {
                 Reportes de Gestión
               </Title>
               <Text c="dimmed" size="sm">
-                Consolidación de métricas de la fundación para patrocinadores y auditoría interna
+                Consolidación de métricas de la fundación para patrocinadores y
+                auditoría interna
               </Text>
             </div>
           </Group>
@@ -331,7 +379,10 @@ export const ReportsView: React.FC = () => {
             leftSection={<IconFileSpreadsheet size={18} />}
             onClick={handleExportExcel}
             radius="md"
-            disabled={financialsChartData.length === 0 && categoriesChartData.length === 0}
+            disabled={
+              financialsChartData.length === 0 &&
+              categoriesChartData.length === 0
+            }
           >
             Exportar a Excel (XLSX)
           </Button>
@@ -352,7 +403,14 @@ export const ReportsView: React.FC = () => {
       {/* -------------------------------------------------------------
           CONTROLES DE FILTRO (Ocultos al imprimir, compactados y con botón Aplicar)
           ------------------------------------------------------------- */}
-      <Card withBorder radius="md" p="md" className="no-print" shadow="xs" style={{ maxWidth: 680 }}>
+      <Card
+        withBorder
+        radius="md"
+        p="md"
+        className="no-print"
+        shadow="xs"
+        style={{ maxWidth: 680 }}
+      >
         <Group gap="md" align="flex-end" wrap="nowrap">
           <DatePickerInput
             leftSection={<IconCalendar size={18} stroke={1.5} />}
@@ -420,7 +478,7 @@ export const ReportsView: React.FC = () => {
         <Text size="xs" c="dimmed" mb="sm" className="no-print">
           Métricas clave correspondientes al periodo seleccionado
         </Text>
-        
+
         <Stack gap="md">
           {/* Fila 1: KPIs Financieros principales (3 columnas holgadas) */}
           <Grid>
@@ -455,7 +513,13 @@ export const ReportsView: React.FC = () => {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}`}
-                icon={summary.balanceNetoUsd >= 0 ? <IconTrendingUp size={48} /> : <IconTrendingDown size={48} />}
+                icon={
+                  summary.balanceNetoUsd >= 0 ? (
+                    <IconTrendingUp size={48} />
+                  ) : (
+                    <IconTrendingDown size={48} />
+                  )
+                }
                 color={summary.balanceNetoUsd >= 0 ? "blue" : "red"}
                 trend={trendBalance}
               />
@@ -469,7 +533,7 @@ export const ReportsView: React.FC = () => {
                 title="Niños Beneficiados"
                 value={summary.pacientesUnicosBeneficiados}
                 icon={<IconUsers size={48} />}
-                color="indigo"
+                color="blue"
               />
             </Grid.Col>
 
@@ -478,7 +542,7 @@ export const ReportsView: React.FC = () => {
                 title="Volumen Ayudas Otorgadas"
                 value={`${summary.ayudasTotalesEntregadas} unidades`}
                 icon={<IconClipboardList size={48} />}
-                color="cyan"
+                color="teal"
               />
             </Grid.Col>
           </Grid>

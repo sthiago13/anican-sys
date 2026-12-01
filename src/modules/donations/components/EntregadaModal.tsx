@@ -20,7 +20,7 @@ import { IconAlertCircle } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { supabase } from "../../../config/supabase";
 import { normalizeDateInput, formatLocalDate } from "../../../utils/date";
-import { useRates } from "../hooks/useRates";
+import { COP_FALLBACK, useRates, VES_FALLBACK } from "../hooks/useRates";
 
 interface EntregadaModalProps {
   opened: boolean;
@@ -36,7 +36,7 @@ interface EntregadaModalProps {
     observaciones: string,
     moneda: string,
     montoOriginal: number,
-    tasaCambio: number
+    tasaCambio: number,
   ) => Promise<void>;
 }
 
@@ -129,9 +129,9 @@ export function EntregadaModal({
     if (moneda === "USD") {
       setTasaCambio(1);
     } else if (moneda === "VES") {
-      setTasaCambio(rates?.tasa_ves || 40);
+      setTasaCambio(rates?.tasa_ves || VES_FALLBACK);
     } else if (moneda === "COP") {
-      setTasaCambio(rates?.tasa_cop || 4000);
+      setTasaCambio(rates?.tasa_cop || COP_FALLBACK);
     }
   }, [moneda, rates]);
 
@@ -216,14 +216,16 @@ export function EntregadaModal({
         finalMontoEquivalente, // Guardamos el equivalente contable en USD
         conSoporte,
         observaciones,
-        esMonetario ? (moneda || "USD") : "USD",
+        esMonetario ? moneda || "USD" : "USD",
         finalMontoOriginal,
-        finalTasaCambio
+        finalTasaCambio,
       );
       onClose();
     } catch (err: any) {
       console.error(err);
-      setError(err.message || "Error al registrar la entrega. Intenta de nuevo.");
+      setError(
+        err.message || "Error al registrar la entrega. Intenta de nuevo.",
+      );
     } finally {
       setLoading(false);
     }
@@ -262,7 +264,11 @@ export function EntregadaModal({
       <form onSubmit={handleSubmit}>
         <Stack gap="md">
           {error && (
-            <Alert icon={<IconAlertCircle size={16} />} color="red" variant="light">
+            <Alert
+              icon={<IconAlertCircle size={16} />}
+              color="red"
+              variant="light"
+            >
               {error}
             </Alert>
           )}
@@ -391,7 +397,12 @@ export function EntregadaModal({
                   2. Valoración & Soporte
                 </Text>
 
-                <Card withBorder radius="md" p="sm" bg="var(--anican-bg-card, #f8f9fa)">
+                <Card
+                  withBorder
+                  radius="md"
+                  p="sm"
+                  bg="var(--anican-bg-card, #f8f9fa)"
+                >
                   <Stack gap="xs">
                     <Switch
                       label="¿Registrar valoración financiera?"
@@ -477,7 +488,10 @@ export function EntregadaModal({
                                 color: "var(--anican-azul-oscuro)",
                                 marginBottom: 4,
                               },
-                              input: { borderRadius: 8, backgroundColor: "var(--anican-bg)" },
+                              input: {
+                                borderRadius: 8,
+                                backgroundColor: "var(--anican-bg)",
+                              },
                             }}
                           />
                         )}
@@ -486,10 +500,14 @@ export function EntregadaModal({
                           <Text size="xs" c="dimmed" fw={600} ta="right">
                             Equivalente contable:{" "}
                             <strong style={{ color: "#e87319" }}>
-                              $ {equivalenciaUsdCalculada.toLocaleString("es-ES", {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}{" "}
+                              ${" "}
+                              {equivalenciaUsdCalculada.toLocaleString(
+                                "es-ES",
+                                {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                },
+                              )}{" "}
                               USD
                             </strong>
                           </Text>
@@ -536,7 +554,12 @@ export function EntregadaModal({
           <Divider my="xs" />
 
           <Group justify="flex-end">
-            <Button variant="outline" color="gray" onClick={onClose} disabled={loading}>
+            <Button
+              variant="outline"
+              color="gray"
+              onClick={onClose}
+              disabled={loading}
+            >
               Cancelar
             </Button>
             <Button type="submit" color="orange" loading={loading}>
@@ -548,4 +571,3 @@ export function EntregadaModal({
     </Modal>
   );
 }
-

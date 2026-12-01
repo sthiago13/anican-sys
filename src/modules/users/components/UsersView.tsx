@@ -5,13 +5,15 @@ import { Navigate } from "react-router-dom";
 import { Button } from "../../../components/UI/Button";
 import { SearchInput } from "../../../components/UI/SearchInput";
 import { useAuth, type Perfil } from "../../auth/hooks/useAuth";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useUsers } from "../hooks/useUsers";
 import { UserRoleModal } from "./UserRoleModal";
 import { CreateUserModal } from "./CreateUserModal";
 import { formatDate } from "../../../utils/date";
 
 export function UsersView() {
-  const { perfil: perfilActual, loading: authLoading } = useAuth();
+  const { perfil: perfilActual } = useAuth();
+  const { canManageUsers, loading: authLoading } = usePermissions();
   const { usuarios, loading: usersLoading, handleUpdateRole, handleCreateUser } = useUsers();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -27,7 +29,7 @@ export function UsersView() {
     );
   }
 
-  if (perfilActual?.rol !== "Administrador") {
+  if (!canManageUsers) {
     return <Navigate to="/" replace />;
   }
 
@@ -102,7 +104,7 @@ export function UsersView() {
                   </Table.Tr>
                 ) : (
                   filteredUsuarios.map((u) => {
-                    const esPropioPerfil = u.id === perfilActual.id;
+                    const esPropioPerfil = u.id === perfilActual?.id;
                     return (
                       <Table.Tr key={u.id}>
                         <Table.Td>

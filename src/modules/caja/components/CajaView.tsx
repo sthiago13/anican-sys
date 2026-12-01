@@ -26,7 +26,7 @@ import {
 import { Navigate } from "react-router-dom";
 import { Button } from "../../../components/UI/Button";
 import { StatCard } from "../../../components/UI/StatCard";
-import { useAuth } from "../../auth/hooks/useAuth";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useCaja } from "../hooks/useCaja";
 import { type MonedaCaja, type RangoFechaCaja } from "../types";
 import { formatDate } from "../../../utils/date";
@@ -81,7 +81,7 @@ function formatRate(value: number): string {
 }
 
 export const CajaView: React.FC = () => {
-  const { perfil, loading: authLoading } = useAuth();
+  const { canViewCaja, loading: authLoading } = usePermissions();
   const { colorScheme } = useMantineColorScheme();
   const isDark = colorScheme === "dark";
 
@@ -151,7 +151,7 @@ export const CajaView: React.FC = () => {
     );
   }
 
-  if (perfil?.rol !== "Administrador") {
+  if (!canViewCaja) {
     return <Navigate to="/" replace />;
   }
 

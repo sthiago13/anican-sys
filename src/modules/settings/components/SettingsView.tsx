@@ -15,12 +15,13 @@ import {
 import { IconAlertCircle, IconCheck, IconCoins } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { useRates } from "../../donations/hooks/useRates";
-import { useAuth } from "../../auth/hooks/useAuth";
+import { usePermissions } from "../../auth/hooks/usePermissions";
+import { formatDate, formatLocalDate } from "../../../utils/date";
 import { BrandingSettings } from "./BrandingSettings";
 
 export function SettingsView() {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
-  const { perfil } = useAuth();
+  const { canManageRates: esAdministrador } = usePermissions();
   const { rates, loading: loadingRates, updateTodayRates } = useRates();
 
   const [tasaVes, setTasaVes] = useState<number | string>("");
@@ -30,7 +31,8 @@ export function SettingsView() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const esAdministrador = perfil?.rol === "Administrador";
+  const hoyStr = formatLocalDate(new Date());
+  const isHistoricalRate = Boolean(rates?.id && rates.fecha !== hoyStr);
 
   useEffect(() => {
     if (rates) {
@@ -127,9 +129,12 @@ export function SettingsView() {
             </Title>
           </Group>
           <Text size="sm" c="dimmed">
-            Las tasas se sincronizan automáticamente una vez al día con la API de cambio oficial. 
-            {esAdministrador 
-              ? " Como Administrador, puedes corregir estos valores manualmente si es necesario para los registros de hoy." 
+            Las tasas se sincronizan automáticamente cada día desde la base de datos.
+            {isHistoricalRate && rates?.fecha
+              ? ` Mostrando última tasa registrada (${formatDate(rates.fecha)}).`
+              : ""}
+            {esAdministrador
+              ? " Como Administrador, puedes corregir estos valores manualmente si es necesario para los registros de hoy."
               : " Solo los Administradores pueden modificar manualmente estos valores."}
           </Text>
           <Divider />

@@ -62,7 +62,6 @@ export const PacienteInfoModal: React.FC<PacienteInfoModalProps> = ({
       size="md"
       overlayProps={{
         backgroundOpacity: 0.55,
-        blur: 3,
       }}
       transitionProps={{ transition: "fade", duration: 200 }}
     >
