@@ -84,7 +84,7 @@ export const RepresentativeTable: React.FC<RepresentativeTableProps> = ({
                   color="orange"
                   size="sm"
                   radius="sm"
-                  style={{ cursor: "pointer" }}
+                  className="anican-clickable-badge"
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedPacienteInfo(paciente as Paciente);

@@ -1,5 +1,13 @@
 import React from "react";
-import { Modal, Group, ThemeIcon, Text, Stack, Divider, Box } from "@mantine/core";
+import {
+  Modal,
+  Group,
+  ThemeIcon,
+  Text,
+  Stack,
+  Divider,
+  Box,
+} from "@mantine/core";
 import { IconUser, IconId, IconPhone, IconMapPin } from "@tabler/icons-react";
 import type { Representante } from "../types";
 
@@ -33,7 +41,6 @@ export const RepresentanteInfoModal: React.FC<RepresentanteInfoModalProps> = ({
       size="md"
       overlayProps={{
         backgroundOpacity: 0.55,
-        blur: 3,
       }}
       transitionProps={{ transition: "fade", duration: 200 }}
     >
@@ -111,7 +118,11 @@ export const RepresentanteInfoModal: React.FC<RepresentanteInfoModalProps> = ({
               <Text size="xs" c="dimmed" fw={500}>
                 Dirección de Residencia
               </Text>
-              <Text size="sm" c="var(--anican-azul-oscuro)" style={{ lineHeight: 1.4 }}>
+              <Text
+                size="sm"
+                c="var(--anican-azul-oscuro)"
+                style={{ lineHeight: 1.4 }}
+              >
                 {representante.residencia || "No registrada"}
               </Text>
             </Box>
