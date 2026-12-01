@@ -6,6 +6,7 @@ import { ConfirmModal } from "../../../components/UI/ConfirmModal";
 import { PacienteInfoModal } from "./PatientInfoModal";
 import { type Representante } from "../types";
 import { type Paciente } from "../../patients/types";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 
 export interface RepresentativeTableProps {
   representantes: Representante[];
@@ -20,6 +21,7 @@ export const RepresentativeTable: React.FC<RepresentativeTableProps> = ({
   onDelete,
   loading = false,
 }) => {
+  const { canDeleteRepresentatives } = usePermissions();
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [selectedRepId, setSelectedRepId] = useState<string | null>(null);
   const [selectedPacienteInfo, setSelectedPacienteInfo] =
@@ -114,25 +116,27 @@ export const RepresentativeTable: React.FC<RepresentativeTableProps> = ({
                 />
               </div>
             </Tooltip>
-            <Tooltip
-              label={
-                tienePacientes
-                  ? "No se puede eliminar un representante con pacientes a cargo"
-                  : "Eliminar Representante"
-              }
-            >
-              <div>
-                <IconButton
-                  icon={<IconTrash size={16} stroke={1.5} />}
-                  color="red"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDeleteClick(rep.id);
-                  }}
-                  disabled={tienePacientes || loading}
-                />
-              </div>
-            </Tooltip>
+            {canDeleteRepresentatives && (
+              <Tooltip
+                label={
+                  tienePacientes
+                    ? "No se puede eliminar un representante con pacientes a cargo"
+                    : "Eliminar Representante"
+                }
+              >
+                <div>
+                  <IconButton
+                    icon={<IconTrash size={16} stroke={1.5} />}
+                    color="red"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteClick(rep.id);
+                    }}
+                    disabled={tienePacientes || loading}
+                  />
+                </div>
+              </Tooltip>
+            )}
           </Group>
         </Table.Td>
       </Table.Tr>
@@ -169,19 +173,21 @@ export const RepresentativeTable: React.FC<RepresentativeTableProps> = ({
         </Table.Tbody>
       </Table>
 
-      <ConfirmModal
-        opened={deleteModalOpened}
-        onClose={() => {
-          setDeleteModalOpened(false);
-          setSelectedRepId(null);
-        }}
-        onConfirm={handleConfirmDelete}
-        title="Eliminar Representante"
-        message="¿Estás seguro de que deseas eliminar este representante? Esta acción no se puede deshacer."
-        confirmLabel="Eliminar"
-        confirmColor="red"
-        loading={deleting}
-      />
+      {canDeleteRepresentatives && (
+        <ConfirmModal
+          opened={deleteModalOpened}
+          onClose={() => {
+            setDeleteModalOpened(false);
+            setSelectedRepId(null);
+          }}
+          onConfirm={handleConfirmDelete}
+          title="Eliminar Representante"
+          message="¿Estás seguro de que deseas eliminar este representante? Esta acción no se puede deshacer."
+          confirmLabel="Eliminar"
+          confirmColor="red"
+          loading={deleting}
+        />
+      )}
 
       <PacienteInfoModal
         opened={pacienteModalOpened}

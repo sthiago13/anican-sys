@@ -70,12 +70,19 @@ export function useAyudas() {
   const handleDeleteAyuda = async (id: string) => {
     setLoading(true);
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("catalogo_ayudas")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw Object.assign(
+          new Error("No tienes permisos para eliminar artículos del catálogo."),
+          { code: "42501" }
+        );
+      }
       await fetchAyudas();
     } catch (err) {
       console.error("Error al eliminar el artículo de ayuda:", err);

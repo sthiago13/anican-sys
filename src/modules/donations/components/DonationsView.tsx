@@ -34,6 +34,7 @@ import { ExportButton } from "../../../components/UI/ExportButton";
 import { StatCard } from "../../../components/UI/StatCard";
 import { SearchInput } from "../../../components/UI/SearchInput";
 import { useDonations } from "../hooks/useDonations";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { RecibidaModal } from "./RecibidaModal";
 import { EntregadaModal } from "./EntregadaModal";
 import { VerificarPendienteModal } from "./VerificarPendienteModal";
@@ -142,6 +143,7 @@ const entregadasExportColumns: ColumnDefinition<DonacionEntregada>[] = [
 ];
 
 export function DonationsView() {
+  const { canManageDonations, canViewPendingDonations } = usePermissions();
   const [pageRecibidas, setPageRecibidas] = useState(1);
   const [pageEntregadas, setPageEntregadas] = useState(1);
   const [pagePendientes, setPagePendientes] = useState(1);
@@ -163,7 +165,8 @@ export function DonationsView() {
     initialFiltersPendientes,
   );
 
-  const [selectedPendiente, setSelectedPendiente] = useState<DonacionPendiente | null>(null);
+  const [selectedPendiente, setSelectedPendiente] =
+    useState<DonacionPendiente | null>(null);
   const [modalVerificarOpened, setModalVerificarOpened] = useState(false);
 
   const handleSearchRecibidas = (val: string) => {
@@ -332,19 +335,31 @@ export function DonationsView() {
   }, [ayudas]);
 
   const [activeTab, setActiveTab] = useState<string | null>("recibidas");
+  const resolvedActiveTab =
+    !canViewPendingDonations && activeTab === "pendientes"
+      ? "recibidas"
+      : activeTab;
   const [recibidaModalOpened, setRecibidaModalOpened] = useState(false);
   const [entregadaModalOpened, setEntregadaModalOpened] = useState(false);
 
   // Selector de período para mini estadísticas (Lógica idéntica al DashboardView)
-  const [periodoStats, setPeriodoStats] = useState<"dia" | "semana" | "mes" | "ano" | "historico">("mes");
+  const [periodoStats, setPeriodoStats] = useState<
+    "dia" | "semana" | "mes" | "ano" | "historico"
+  >("mes");
 
   const calcDonationStats = useMemo(() => {
     const allRec = stats.allRecibidasStats || [];
     const allEnt = stats.allEntregadasStats || [];
 
     if (periodoStats === "historico") {
-      const recSum = allRec.reduce((acc, r) => acc + (Number(r.monto_equivalente_usd) || 0), 0);
-      const entSum = allEnt.reduce((acc, e) => acc + (Number(e.monto_equivalente) || 0), 0);
+      const recSum = allRec.reduce(
+        (acc, r) => acc + (Number(r.monto_equivalente_usd) || 0),
+        0,
+      );
+      const entSum = allEnt.reduce(
+        (acc, e) => acc + (Number(e.monto_equivalente) || 0),
+        0,
+      );
       return {
         recibidoMonetario: recSum,
         entregadoMonetario: entSum,
@@ -354,11 +369,16 @@ export function DonationsView() {
 
     const getDays = (p: typeof periodoStats) => {
       switch (p) {
-        case "dia": return 1;
-        case "semana": return 7;
-        case "mes": return 30;
-        case "ano": return 365;
-        default: return 30;
+        case "dia":
+          return 1;
+        case "semana":
+          return 7;
+        case "mes":
+          return 30;
+        case "ano":
+          return 365;
+        default:
+          return 30;
       }
     };
 
@@ -381,8 +401,14 @@ export function DonationsView() {
       return f >= hacePeriodo;
     });
 
-    const recSum = filteredRec.reduce((acc, r) => acc + (Number(r.monto_equivalente_usd) || 0), 0);
-    const entSum = filteredEnt.reduce((acc, e) => acc + (Number(e.monto_equivalente) || 0), 0);
+    const recSum = filteredRec.reduce(
+      (acc, r) => acc + (Number(r.monto_equivalente_usd) || 0),
+      0,
+    );
+    const entSum = filteredEnt.reduce(
+      (acc, e) => acc + (Number(e.monto_equivalente) || 0),
+      0,
+    );
 
     return {
       recibidoMonetario: recSum,
@@ -415,11 +441,17 @@ export function DonationsView() {
             por la Fundación Anican
           </Text>
         </div>
-        <ExportButton
-          onExport={activeTab === "recibidas" ? handleExportRecibidas : handleExportEntregadas}
-          loading={exportingRecibidas || exportingEntregadas}
-          label={`Exportar ${activeTab === "recibidas" ? "Ingresos" : "Egresos"}`}
-        />
+        {resolvedActiveTab !== "pendientes" && (
+          <ExportButton
+            onExport={
+              resolvedActiveTab === "recibidas"
+                ? handleExportRecibidas
+                : handleExportEntregadas
+            }
+            loading={exportingRecibidas || exportingEntregadas}
+            label={`Exportar ${resolvedActiveTab === "recibidas" ? "Ingresos" : "Egresos"}`}
+          />
+        )}
       </Group>
 
       {/* Sección de Mini Estadísticas con Selector de Período y Acciones Rápidas */}
@@ -430,7 +462,9 @@ export function DonationsView() {
           </Text>
           <SegmentedControl
             value={periodoStats}
-            onChange={(val: any) => setPeriodoStats(val)}
+            onChange={(val) =>
+              setPeriodoStats(val as "dia" | "semana" | "mes" | "ano" | "historico")
+            }
             data={[
               { label: "Día", value: "dia" },
               { label: "Semana", value: "semana" },
@@ -445,7 +479,7 @@ export function DonationsView() {
         </Group>
 
         <Grid align="stretch">
-          <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+          <Grid.Col span={{ base: 12, sm: 6, md: canManageDonations ? 3 : 4 }}>
             <StatCard
               title="Total Financiado / Entregado"
               value={`$ ${totalEntregadoMonetarioCalc.toLocaleString("es-ES", {
@@ -456,7 +490,7 @@ export function DonationsView() {
               color="green"
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+          <Grid.Col span={{ base: 12, sm: 6, md: canManageDonations ? 3 : 4 }}>
             <StatCard
               title="Total Donado / Recibido"
               value={`$ ${totalRecibidoMonetarioCalc.toLocaleString("es-ES", {
@@ -467,7 +501,7 @@ export function DonationsView() {
               color="blue"
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+          <Grid.Col span={{ base: 12, sm: 6, md: canManageDonations ? 3 : 4 }}>
             <StatCard
               title="Ayudas Entregadas"
               value={`${totalEntregadasCountCalc} egresos`}
@@ -475,132 +509,158 @@ export function DonationsView() {
               color="orange"
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
-            <Card
-              withBorder
-              radius="md"
-              p="sm"
-              shadow="xs"
-              style={{
-                backgroundColor: "var(--anican-bg-card)",
-                borderColor: "var(--anican-border)",
-                height: "100%",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                gap: "8px",
-              }}
-            >
-              <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: 0.5 }}>
-                Acciones Rápidas
-              </Text>
-              <Button
-                size="md"
-                color="teal"
-                variant="filled"
-                leftSection={<IconCirclePlus size={20} />}
-                onClick={() => setRecibidaModalOpened(true)}
-                styles={{
-                  root: {
-                    height: "auto",
-                    paddingTop: "6px",
-                    paddingBottom: "6px",
-                    boxShadow: "0 2px 6px rgba(12, 133, 153, 0.25)",
-                  },
+          {canManageDonations && (
+            <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+              <Card
+                withBorder
+                radius="md"
+                p="sm"
+                shadow="xs"
+                style={{
+                  backgroundColor: "var(--anican-bg-card)",
+                  borderColor: "var(--anican-border)",
+                  height: "100%",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "center",
+                  gap: "8px",
                 }}
               >
-                <Stack gap={0} align="flex-start">
-                  <Text fw={700} size="xs" lh={1.2}>
-                    Registrar Ingreso
-                  </Text>
-                  <Text size="10px" c="white" style={{ opacity: 0.85 }} lh={1.2}>
-                    Entrada de donación o insumo
-                  </Text>
-                </Stack>
-              </Button>
-              <Button
-                size="md"
-                color="orange"
-                variant="filled"
-                leftSection={<IconGift size={20} />}
-                onClick={() => setEntregadaModalOpened(true)}
-                styles={{
-                  root: {
-                    height: "auto",
-                    paddingTop: "6px",
-                    paddingBottom: "6px",
-                    boxShadow: "0 2px 6px rgba(232, 115, 25, 0.25)",
-                  },
-                }}
-              >
-                <Stack gap={0} align="flex-start">
-                  <Text fw={700} size="xs" lh={1.2}>
-                    Registrar Entrega
-                  </Text>
-                  <Text size="10px" c="white" style={{ opacity: 0.85 }} lh={1.2}>
-                    Salida de ayuda a paciente
-                  </Text>
-                </Stack>
-              </Button>
-            </Card>
-          </Grid.Col>
+                <Text
+                  size="xs"
+                  fw={700}
+                  c="dimmed"
+                  tt="uppercase"
+                  style={{ letterSpacing: 0.5 }}
+                >
+                  Acciones Rápidas
+                </Text>
+                <Button
+                  size="md"
+                  color="teal"
+                  variant="filled"
+                  leftSection={<IconCirclePlus size={20} />}
+                  onClick={() => setRecibidaModalOpened(true)}
+                  styles={{
+                    root: {
+                      height: "auto",
+                      paddingTop: "6px",
+                      paddingBottom: "6px",
+                      boxShadow: "0 2px 6px rgba(12, 133, 153, 0.25)",
+                    },
+                  }}
+                >
+                  <Stack gap={0} align="flex-start">
+                    <Text fw={700} size="xs" lh={1.2}>
+                      Registrar Ingreso
+                    </Text>
+                    <Text
+                      size="10px"
+                      c="white"
+                      style={{ opacity: 0.85 }}
+                      lh={1.2}
+                    >
+                      Entrada de donación o insumo
+                    </Text>
+                  </Stack>
+                </Button>
+                <Button
+                  size="md"
+                  color="orange"
+                  variant="filled"
+                  leftSection={<IconGift size={20} />}
+                  onClick={() => setEntregadaModalOpened(true)}
+                  styles={{
+                    root: {
+                      height: "auto",
+                      paddingTop: "6px",
+                      paddingBottom: "6px",
+                      boxShadow: "0 2px 6px rgba(232, 115, 25, 0.25)",
+                    },
+                  }}
+                >
+                  <Stack gap={0} align="flex-start">
+                    <Text fw={700} size="xs" lh={1.2}>
+                      Registrar Entrega
+                    </Text>
+                    <Text
+                      size="10px"
+                      c="white"
+                      style={{ opacity: 0.85 }}
+                      lh={1.2}
+                    >
+                      Salida de ayuda a paciente
+                    </Text>
+                  </Stack>
+                </Button>
+              </Card>
+            </Grid.Col>
+          )}
         </Grid>
       </Stack>
 
       <Card withBorder radius="md" p="lg" shadow="xs">
-        <Tabs value={activeTab} onChange={setActiveTab} color="orange">
-          <Tabs.List mb="md" style={{ borderBottom: "2px solid var(--anican-border)", gap: "12px" }}>
-            <Tabs.Tab
-              value="pendientes"
-              leftSection={<IconBuildingBank size={18} />}
-              rightSection={
-                pendingBadgeCount > 0 ? (
-                  <Badge color="red" size="xs" circle>
-                    {pendingBadgeCount}
-                  </Badge>
-                ) : null
-              }
-              style={{
-                fontWeight: activeTab === "pendientes" ? 700 : 500,
-                fontSize: "14px",
-                padding: "10px 20px",
-                backgroundColor:
-                  activeTab === "pendientes"
-                    ? "rgba(232, 115, 25, 0.08)"
-                    : "transparent",
-                color:
-                  activeTab === "pendientes"
-                    ? "#e87319"
-                    : "var(--anican-text-dimmed, #666666)",
-                borderBottom:
-                  activeTab === "pendientes"
-                    ? "3px solid #e87319"
-                    : "3px solid transparent",
-                borderRadius: "8px 8px 0 0",
-                transition: "none",
-                marginBottom: "-2px",
-              }}
-            >
-              Pendientes (Landing Web)
-            </Tabs.Tab>
+        <Tabs value={resolvedActiveTab} onChange={setActiveTab} color="orange">
+          <Tabs.List
+            mb="md"
+            style={{
+              borderBottom: "2px solid var(--anican-border)",
+              gap: "12px",
+            }}
+          >
+            {canViewPendingDonations && (
+              <Tabs.Tab
+                value="pendientes"
+                leftSection={<IconBuildingBank size={18} />}
+                rightSection={
+                  pendingBadgeCount > 0 ? (
+                    <Badge color="red" size="xs" circle>
+                      {pendingBadgeCount}
+                    </Badge>
+                  ) : null
+                }
+                style={{
+                  fontWeight: resolvedActiveTab === "pendientes" ? 700 : 500,
+                  fontSize: "14px",
+                  padding: "10px 20px",
+                  backgroundColor:
+                    resolvedActiveTab === "pendientes"
+                      ? "rgba(232, 115, 25, 0.08)"
+                      : "transparent",
+                  color:
+                    resolvedActiveTab === "pendientes"
+                      ? "#e87319"
+                      : "var(--anican-text-dimmed, #666666)",
+                  borderBottom:
+                    resolvedActiveTab === "pendientes"
+                      ? "3px solid #e87319"
+                      : "3px solid transparent",
+                  borderRadius: "8px 8px 0 0",
+                  transition: "none",
+                  marginBottom: "-2px",
+                }}
+              >
+                Pendientes (Landing Web)
+              </Tabs.Tab>
+            )}
 
             <Tabs.Tab
               value="recibidas"
               leftSection={<IconHeartHandshake size={18} />}
               style={{
-                fontWeight: activeTab === "recibidas" ? 700 : 500,
+                fontWeight: resolvedActiveTab === "recibidas" ? 700 : 500,
                 fontSize: "14px",
                 padding: "10px 20px",
                 backgroundColor:
-                  activeTab === "recibidas"
+                  resolvedActiveTab === "recibidas"
                     ? "rgba(232, 115, 25, 0.08)"
                     : "transparent",
                 color:
-                  activeTab === "recibidas"
+                  resolvedActiveTab === "recibidas"
                     ? "#e87319"
                     : "var(--anican-text-dimmed, #666666)",
                 borderBottom:
-                  activeTab === "recibidas"
+                  resolvedActiveTab === "recibidas"
                     ? "3px solid #e87319"
                     : "3px solid transparent",
                 borderRadius: "8px 8px 0 0",
@@ -615,19 +675,19 @@ export function DonationsView() {
               value="entregadas"
               leftSection={<IconCash size={18} />}
               style={{
-                fontWeight: activeTab === "entregadas" ? 700 : 500,
+                fontWeight: resolvedActiveTab === "entregadas" ? 700 : 500,
                 fontSize: "14px",
                 padding: "10px 20px",
                 backgroundColor:
-                  activeTab === "entregadas"
+                  resolvedActiveTab === "entregadas"
                     ? "rgba(232, 115, 25, 0.08)"
                     : "transparent",
                 color:
-                  activeTab === "entregadas"
+                  resolvedActiveTab === "entregadas"
                     ? "#e87319"
                     : "var(--anican-text-dimmed, #666666)",
                 borderBottom:
-                  activeTab === "entregadas"
+                  resolvedActiveTab === "entregadas"
                     ? "3px solid #e87319"
                     : "3px solid transparent",
                 borderRadius: "8px 8px 0 0",
@@ -639,7 +699,8 @@ export function DonationsView() {
             </Tabs.Tab>
           </Tabs.List>
 
-          <Tabs.Panel value="pendientes">
+          {canViewPendingDonations && (
+            <Tabs.Panel value="pendientes">
             <Group mb="md" justify="space-between" align="center">
               <div style={{ flexGrow: 1, maxWidth: 350 }}>
                 <SearchInput
@@ -671,12 +732,20 @@ export function DonationsView() {
                   <Table striped highlightOnHover verticalSpacing="sm">
                     <Table.Thead>
                       <Table.Tr>
-                        <Table.Th style={{ width: "22%" }}>Donante / Benefactor</Table.Th>
+                        <Table.Th style={{ width: "22%" }}>
+                          Donante / Benefactor
+                        </Table.Th>
                         <Table.Th style={{ width: "12%" }}>Fecha</Table.Th>
-                        <Table.Th style={{ width: "22%" }}>Monto / Descripción</Table.Th>
-                        <Table.Th style={{ width: "18%" }}>Método / Ref</Table.Th>
+                        <Table.Th style={{ width: "22%" }}>
+                          Monto / Descripción
+                        </Table.Th>
+                        <Table.Th style={{ width: "18%" }}>
+                          Método / Ref
+                        </Table.Th>
                         <Table.Th style={{ width: "12%" }}>Estado</Table.Th>
-                        <Table.Th style={{ width: "14%" }} ta="center">Acción</Table.Th>
+                        <Table.Th style={{ width: "14%" }} ta="center">
+                          Acción
+                        </Table.Th>
                       </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>
@@ -692,7 +761,11 @@ export function DonationsView() {
                         pendientes.map((p) => (
                           <Table.Tr key={p.id}>
                             <Table.Td>
-                              <Text size="sm" fw={600} c="var(--anican-azul-oscuro)">
+                              <Text
+                                size="sm"
+                                fw={600}
+                                c="var(--anican-azul-oscuro)"
+                              >
                                 {p.entidad_donante}
                               </Text>
                             </Table.Td>
@@ -700,7 +773,9 @@ export function DonationsView() {
                               <Text size="sm">{formatDate(p.fecha)}</Text>
                             </Table.Td>
                             <Table.Td>
-                              <Text size="sm" fw={600}>{p.monto_o_cantidad}</Text>
+                              <Text size="sm" fw={600}>
+                                {p.monto_o_cantidad}
+                              </Text>
                               {p.destino_donacion && (
                                 <Text size="xs" c="dimmed" mt={2}>
                                   Destino: {p.destino_donacion}
@@ -708,7 +783,12 @@ export function DonationsView() {
                               )}
                               {p.monto_equivalente_usd != null && (
                                 <Text size="xs" c="teal" fw={700}>
-                                  ${p.monto_equivalente_usd.toLocaleString("en-US", { minimumFractionDigits: 2 })} USD
+                                  $
+                                  {p.monto_equivalente_usd.toLocaleString(
+                                    "en-US",
+                                    { minimumFractionDigits: 2 },
+                                  )}{" "}
+                                  USD
                                 </Text>
                               )}
                             </Table.Td>
@@ -728,8 +808,8 @@ export function DonationsView() {
                                   p.estado === "Aprobado"
                                     ? "teal"
                                     : p.estado === "Rechazado"
-                                    ? "red"
-                                    : "orange"
+                                      ? "red"
+                                      : "orange"
                                 }
                                 variant="light"
                                 size="sm"
@@ -740,15 +820,23 @@ export function DonationsView() {
                             <Table.Td ta="center">
                               <Button
                                 size="xs"
-                                variant={p.estado === "Pendiente" ? "filled" : "outline"}
-                                color={p.estado === "Pendiente" ? "orange" : "gray"}
+                                variant={
+                                  p.estado === "Pendiente"
+                                    ? "filled"
+                                    : "outline"
+                                }
+                                color={
+                                  p.estado === "Pendiente" ? "orange" : "gray"
+                                }
                                 leftSection={<IconEye size={14} />}
                                 onClick={() => {
                                   setSelectedPendiente(p);
                                   setModalVerificarOpened(true);
                                 }}
                               >
-                                {p.estado === "Pendiente" ? "Verificar" : "Detalle"}
+                                {p.estado === "Pendiente"
+                                  ? "Verificar"
+                                  : "Detalle"}
                               </Button>
                             </Table.Td>
                           </Table.Tr>
@@ -761,7 +849,8 @@ export function DonationsView() {
                 {totalPagesPendientes > 1 && (
                   <Group justify="space-between" mt="md" align="center">
                     <Text size="xs" c="dimmed">
-                      Mostrando {pendientes.length} de {totalCountPendientes} registros
+                      Mostrando {pendientes.length} de {totalCountPendientes}{" "}
+                      registros
                     </Text>
                     <Pagination
                       total={totalPagesPendientes}
@@ -776,6 +865,7 @@ export function DonationsView() {
               </>
             )}
           </Tabs.Panel>
+          )}
 
           <Tabs.Panel value="recibidas">
             <Group mb="md" justify="space-between" align="center">
@@ -1023,7 +1113,9 @@ export function DonationsView() {
                                 <Group gap={4}>
                                   <IconBuildingStore
                                     size={14}
-                                    style={{ color: "var(--anican-azul)" }}
+                                    style={{
+                                      color: "var(--anican-azul-oscuro)",
+                                    }}
                                   />
                                   <Text
                                     size="sm"
@@ -1145,31 +1237,37 @@ export function DonationsView() {
         </Tabs>
       </Card>
 
-      <RecibidaModal
-        opened={recibidaModalOpened}
-        onClose={() => setRecibidaModalOpened(false)}
-        onSave={handleSaveRecibida}
-      />
+      {canManageDonations && (
+        <>
+          <RecibidaModal
+            opened={recibidaModalOpened}
+            onClose={() => setRecibidaModalOpened(false)}
+            onSave={handleSaveRecibida}
+          />
 
-      <EntregadaModal
-        opened={entregadaModalOpened}
-        onClose={() => setEntregadaModalOpened(false)}
-        onSave={handleSaveEntregada}
-      />
+          <EntregadaModal
+            opened={entregadaModalOpened}
+            onClose={() => setEntregadaModalOpened(false)}
+            onSave={handleSaveEntregada}
+          />
+        </>
+      )}
 
-      <VerificarPendienteModal
-        key={selectedPendiente?.id ?? "sin-seleccion"}
-        opened={modalVerificarOpened}
-        onClose={() => {
-          setModalVerificarOpened(false);
-          setSelectedPendiente(null);
-        }}
-        donacion={selectedPendiente}
-        onAprobar={handleAprobarPendiente}
-        onRechazar={handleRechazarPendiente}
-        onEditar={handleEditarPendiente}
-        destinos={destinosDonacion}
-      />
+      {canViewPendingDonations && (
+        <VerificarPendienteModal
+          key={selectedPendiente?.id ?? "sin-seleccion"}
+          opened={modalVerificarOpened}
+          onClose={() => {
+            setModalVerificarOpened(false);
+            setSelectedPendiente(null);
+          }}
+          donacion={selectedPendiente}
+          onAprobar={handleAprobarPendiente}
+          onRechazar={handleRechazarPendiente}
+          onEditar={handleEditarPendiente}
+          destinos={destinosDonacion}
+        />
+      )}
     </Stack>
   );
 }

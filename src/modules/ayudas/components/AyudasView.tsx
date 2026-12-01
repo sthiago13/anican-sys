@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { Stack, Title, Text, Card, Group, Table, ActionIcon, Center, Loader, Badge, Tooltip, Select } from "@mantine/core";
-import { IconPlus, IconEdit, IconTrash } from "@tabler/icons-react";
+import { Stack, Title, Text, Card, Group, Table, ActionIcon, Center, Loader, Badge, Tooltip, Select, Alert } from "@mantine/core";
+import { IconPlus, IconEdit, IconTrash, IconAlertCircle } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { SearchInput } from "../../../components/UI/SearchInput";
 import { useAyudas } from "../hooks/useAyudas";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { AyudaModal } from "./AyudaModal";
 import { ConfirmModal } from "../../../components/UI/ConfirmModal";
 import { type Ayuda } from "../types";
 
 export function AyudasView() {
+  const { canManageCatalogs } = usePermissions();
   const {
     ayudas,
     loading,
@@ -21,6 +23,7 @@ export function AyudasView() {
   const [modalOpened, setModalOpened] = useState(false);
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [selectedAyuda, setSelectedAyuda] = useState<Ayuda | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredAyudas = ayudas.filter((a) => {
     const matchesSearch = a.nombre_articulo.toLowerCase().includes(searchQuery.toLowerCase());
@@ -45,14 +48,30 @@ export function AyudasView() {
 
   const handleConfirmDelete = async () => {
     if (selectedAyuda) {
+      setDeleteError(null);
       try {
         await handleDeleteAyuda(selectedAyuda.id);
         setDeleteModalOpened(false);
         setSelectedAyuda(null);
       } catch (err) {
-        alert(
-          "No se puede eliminar el artículo. Es muy probable que ya esté registrado y enlazado en el historial de Donaciones Entregadas."
-        );
+        const errObj = (typeof err === "object" && err !== null ? err : {}) as {
+          code?: string;
+          message?: string;
+        };
+        const errMsg = (errObj.message || "").toLowerCase();
+        const isPermissionError =
+          errObj.code === "42501" ||
+          errMsg.includes("row-level security") ||
+          errMsg.includes("permisos");
+        const isForeignKeyError = errObj.code === "23503";
+        const message = isPermissionError
+          ? "No tienes permisos para eliminar artículos del catálogo."
+          : isForeignKeyError
+          ? "No se puede eliminar el artículo porque ya está registrado y enlazado en el historial de Donaciones Entregadas."
+          : errObj.message || "No se pudo eliminar el artículo. Intenta nuevamente.";
+        setDeleteError(message);
+        setDeleteModalOpened(false);
+        setSelectedAyuda(null);
       }
     }
   };
@@ -89,13 +108,27 @@ export function AyudasView() {
             Administra la categorizacion de las ayudas que ofrece la fundación
           </Text>
         </div>
-        <Button
-          leftSection={<IconPlus size={16} />}
-          onClick={handleAddNew}
-        >
-          Nuevo Artículo
-        </Button>
+        {canManageCatalogs && (
+          <Button
+            leftSection={<IconPlus size={16} />}
+            onClick={handleAddNew}
+          >
+            Nuevo Artículo
+          </Button>
+        )}
       </Group>
+
+      {deleteError && (
+        <Alert
+          icon={<IconAlertCircle size={16} />}
+          color="red"
+          variant="light"
+          withCloseButton
+          onClose={() => setDeleteError(null)}
+        >
+          {deleteError}
+        </Alert>
+      )}
 
       <Card withBorder radius="md" p="lg" shadow="xs">
         <Group justify="space-between" mb="md" align="center">
@@ -129,15 +162,17 @@ export function AyudasView() {
             <Table striped highlightOnHover verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th style={{ width: "50%" }}>Nombre del Artículo / Ayuda</Table.Th>
-                  <Table.Th style={{ width: "35%" }}>Categoría</Table.Th>
-                  <Table.Th style={{ width: "15%", textAlign: "right" }}>Acciones</Table.Th>
+                  <Table.Th style={{ width: canManageCatalogs ? "50%" : "60%" }}>Nombre del Artículo / Ayuda</Table.Th>
+                  <Table.Th style={{ width: canManageCatalogs ? "35%" : "40%" }}>Categoría</Table.Th>
+                  {canManageCatalogs && (
+                    <Table.Th style={{ width: "15%", textAlign: "right" }}>Acciones</Table.Th>
+                  )}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {filteredAyudas.length === 0 ? (
                   <Table.Tr>
-                    <Table.Td colSpan={3}>
+                    <Table.Td colSpan={canManageCatalogs ? 3 : 2}>
                       <Text ta="center" py="xl" c="dimmed">
                         {searchQuery || selectedCategory !== "Todos"
                           ? "No se encontraron artículos que coincidan con los filtros."
@@ -158,34 +193,38 @@ export function AyudasView() {
                           {a.categoria}
                         </Badge>
                       </Table.Td>
-                      <Table.Td>
-                        <Group gap={4} justify="flex-end">
-                          <Tooltip label="Editar artículo" position="top" withArrow>
-                            <ActionIcon
-                              variant="subtle"
-                              color="blue"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEdit(a);
-                              }}
-                            >
-                              <IconEdit size={16} />
-                            </ActionIcon>
-                          </Tooltip>
-                          <Tooltip label="Eliminar artículo" position="top" withArrow>
-                            <ActionIcon
-                              variant="subtle"
-                              color="red"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteClick(a);
-                              }}
-                            >
-                              <IconTrash size={16} />
-                            </ActionIcon>
-                          </Tooltip>
-                        </Group>
-                      </Table.Td>
+                      {canManageCatalogs && (
+                        <Table.Td>
+                          <Group gap={4} justify="flex-end">
+                            <Tooltip label="Editar artículo" position="top" withArrow>
+                              <ActionIcon
+                                variant="subtle"
+                                color="blue"
+                                aria-label="Editar artículo"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEdit(a);
+                                }}
+                              >
+                                <IconEdit size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                            <Tooltip label="Eliminar artículo" position="top" withArrow>
+                              <ActionIcon
+                                variant="subtle"
+                                color="red"
+                                aria-label="Eliminar artículo"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteClick(a);
+                                }}
+                              >
+                                <IconTrash size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          </Group>
+                        </Table.Td>
+                      )}
                     </Table.Tr>
                   ))
                 )}
@@ -195,22 +234,26 @@ export function AyudasView() {
         )}
       </Card>
 
-      <AyudaModal
-        opened={modalOpened}
-        onClose={() => setModalOpened(false)}
-        ayuda={selectedAyuda}
-        onSave={handleSaveAyuda}
-      />
+      {canManageCatalogs && (
+        <>
+          <AyudaModal
+            opened={modalOpened}
+            onClose={() => setModalOpened(false)}
+            ayuda={selectedAyuda}
+            onSave={handleSaveAyuda}
+          />
 
-      <ConfirmModal
-        opened={deleteModalOpened}
-        onClose={() => setDeleteModalOpened(false)}
-        onConfirm={handleConfirmDelete}
-        title="Eliminar Artículo del Catálogo"
-        message="¿Estás seguro de que deseas eliminar este artículo de ayuda? Esta acción no se puede deshacer y fallará si el artículo ya se encuentra registrado en alguna donación entregada."
-        confirmLabel="Eliminar"
-        confirmColor="red"
-      />
+          <ConfirmModal
+            opened={deleteModalOpened}
+            onClose={() => setDeleteModalOpened(false)}
+            onConfirm={handleConfirmDelete}
+            title="Eliminar Artículo del Catálogo"
+            message="¿Estás seguro de que deseas eliminar este artículo de ayuda? Esta acción no se puede deshacer y fallará si el artículo ya se encuentra registrado en alguna donación entregada."
+            confirmLabel="Eliminar"
+            confirmColor="red"
+          />
+        </>
+      )}
     </Stack>
   );
 }

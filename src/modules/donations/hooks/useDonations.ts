@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../config/supabase";
 import { useAuth } from "../../auth/hooks/useAuth";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { 
   type DonacionRecibida, 
   type DonacionEntregada, 
@@ -256,6 +257,7 @@ export function useDonations({
   filtersPendientes,
 }: UseDonationsParams) {
   const { user } = useAuth();
+  const { canViewPendingDonations } = usePermissions();
   const queryClient = useQueryClient();
 
   // 1. Query para Catálogo de Ayudas
@@ -373,6 +375,7 @@ export function useDonations({
   // 5. Query para Donaciones Pendientes (Paginadas y Filtradas)
   const { data: pendientesData, isLoading: loadingPendientes } = useQuery({
     queryKey: ["donaciones_pendientes", { pagePendientes, pageSize, searchPendientes, filtersPendientes }],
+    enabled: canViewPendingDonations,
     queryFn: async () => {
       const { data, count, error } = await fetchFilteredDonacionesPendientes({
         searchPendientes,
@@ -395,6 +398,7 @@ export function useDonations({
   // Query para obtener el badge count de donaciones pendientes sin revisar ('Pendiente')
   const { data: pendingBadgeCount = 0 } = useQuery({
     queryKey: ["donaciones_pendientes_badge_count"],
+    enabled: canViewPendingDonations,
     queryFn: async () => {
       const { count, error } = await supabase
         .from("donaciones_pendientes")
