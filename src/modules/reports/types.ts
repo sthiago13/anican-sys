@@ -1,5 +1,12 @@
 export interface ReportFinancialPoint {
-  periodo: string; // Ej: "Ene 2026", "2026-01"
+  periodo: string; // Ej: "Ene 26"
+  ingresos: number; // en USD
+  egresos: number; // en USD
+}
+
+export interface ReportMonthlyCategoryPoint {
+  mes: string; // Formato "YYYY-MM"
+  categoria: string | null;
   ingresos: number; // en USD
   egresos: number; // en USD
 }

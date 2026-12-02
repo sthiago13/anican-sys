@@ -342,80 +342,12 @@ export function DonationsView() {
   const [recibidaModalOpened, setRecibidaModalOpened] = useState(false);
   const [entregadaModalOpened, setEntregadaModalOpened] = useState(false);
 
-  // Selector de período para mini estadísticas (Lógica idéntica al DashboardView)
+  // Selector de período para mini estadísticas
   const [periodoStats, setPeriodoStats] = useState<
     "dia" | "semana" | "mes" | "ano" | "historico"
   >("mes");
 
-  const calcDonationStats = useMemo(() => {
-    const allRec = stats.allRecibidasStats || [];
-    const allEnt = stats.allEntregadasStats || [];
-
-    if (periodoStats === "historico") {
-      const recSum = allRec.reduce(
-        (acc, r) => acc + (Number(r.monto_equivalente_usd) || 0),
-        0,
-      );
-      const entSum = allEnt.reduce(
-        (acc, e) => acc + (Number(e.monto_equivalente) || 0),
-        0,
-      );
-      return {
-        recibidoMonetario: recSum,
-        entregadoMonetario: entSum,
-        entregadasCount: allEnt.length,
-      };
-    }
-
-    const getDays = (p: typeof periodoStats) => {
-      switch (p) {
-        case "dia":
-          return 1;
-        case "semana":
-          return 7;
-        case "mes":
-          return 30;
-        case "ano":
-          return 365;
-        default:
-          return 30;
-      }
-    };
-
-    const dias = getDays(periodoStats);
-    const hoy = new Date();
-    const hacePeriodo = new Date();
-    hacePeriodo.setDate(hoy.getDate() - dias);
-
-    const filteredRec = allRec.filter((item) => {
-      const dateStr = item.created_at || item.fecha;
-      if (!dateStr) return false;
-      const f = new Date(dateStr);
-      return f >= hacePeriodo;
-    });
-
-    const filteredEnt = allEnt.filter((item) => {
-      const dateStr = item.created_at || item.fecha;
-      if (!dateStr) return false;
-      const f = new Date(dateStr);
-      return f >= hacePeriodo;
-    });
-
-    const recSum = filteredRec.reduce(
-      (acc, r) => acc + (Number(r.monto_equivalente_usd) || 0),
-      0,
-    );
-    const entSum = filteredEnt.reduce(
-      (acc, e) => acc + (Number(e.monto_equivalente) || 0),
-      0,
-    );
-
-    return {
-      recibidoMonetario: recSum,
-      entregadoMonetario: entSum,
-      entregadasCount: filteredEnt.length,
-    };
-  }, [stats.allRecibidasStats, stats.allEntregadasStats, periodoStats]);
+  const calcDonationStats = stats.porPeriodo[periodoStats];
 
   const totalRecibidoMonetarioCalc = calcDonationStats.recibidoMonetario;
   const totalEntregadoMonetarioCalc = calcDonationStats.entregadoMonetario;

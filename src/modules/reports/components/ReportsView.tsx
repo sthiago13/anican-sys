@@ -45,14 +45,13 @@ export const ReportsView: React.FC = () => {
     setFechaFin,
     summary,
     financialsChartData,
+    financialsByCategoryData,
     categoriesChartData,
     topAidsChartData,
     diagnosticsDemographics,
     sexDemographics,
     ageDemographics,
     pacientesTotales,
-    filtradasRecibidas,
-    filtradasEntregadas,
   } = useReportsData();
 
   // Estados locales temporales para retrasar la actualización de filtros
@@ -82,7 +81,7 @@ export const ReportsView: React.FC = () => {
 
     const wb = utils.book_new();
 
-    const autoFitColumns = (aoa: any[][]) => {
+    const autoFitColumns = (aoa: unknown[][]) => {
       if (aoa.length === 0) return [];
       const colCount = Math.max(...aoa.map((row) => row.length));
       const widths: { wch: number }[] = [];
@@ -559,8 +558,7 @@ export const ReportsView: React.FC = () => {
           Histórico de Finanzas
         </Title>
         <FinancialsChart
-          recibidas={filtradasRecibidas}
-          entregadas={filtradasEntregadas}
+          monthlyByCategory={financialsByCategoryData}
         />
       </Stack>
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Stack, Title, Text, Grid, Divider, Card, Group, Center, Loader, SegmentedControl } from "@mantine/core";
 import { IconActivity, IconHeartHandshake, IconCash, IconPresentationAnalytics, IconUserPlus } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
@@ -6,13 +7,66 @@ import { StatCard } from "../../../components/UI/StatCard";
 import { PacienteTable } from "../../patients/components/PatientTable";
 import { Button } from "../../../components/UI/Button";
 import { usePatients } from "../../patients/hooks/usePatients";
-import { useDonations } from "../../donations/hooks/useDonations";
+import { supabase } from "../../../config/supabase";
+
+type DashboardPeriodo = "diario" | "semanal" | "mensual" | "anual";
+
+interface DashboardMetricsRpc {
+  total_pacientes_activos: number;
+  pacientes_activos_actual: number;
+  pacientes_activos_anterior: number;
+  recibidas_actual: number;
+  recibidas_anterior: number;
+  entregadas_actual: number;
+  entregadas_anterior: number;
+}
+
+const getPeriodLabel = (p: DashboardPeriodo): string => {
+  switch (p) {
+    case "diario":
+      return "vs. día anterior";
+    case "semanal":
+      return "vs. semana anterior";
+    case "mensual":
+      return "vs. mes anterior";
+    case "anual":
+      return "vs. año anterior";
+  }
+};
+
+const isDashboardPeriodo = (value: string): value is DashboardPeriodo =>
+  value === "diario" || value === "semanal" || value === "mensual" || value === "anual";
+
+const buildTrend = (actual: number, anterior: number, label: string) => {
+  if (actual === 0 && anterior === 0) {
+    return undefined;
+  }
+
+  if (anterior === 0) {
+    return {
+      value: 100,
+      type: "up" as const,
+      label: `${label} (inicial)`,
+    };
+  }
+
+  const diferencia = actual - anterior;
+  const porcentaje = Math.round((Math.abs(diferencia) / anterior) * 100);
+
+  return {
+    value: porcentaje,
+    type: diferencia >= 0 ? ("up" as const) : ("down" as const),
+    label,
+  };
+};
 
 export function DashboardView() {
   const navigate = useNavigate();
+  const [periodo, setPeriodo] = useState<DashboardPeriodo>("mensual");
+
   const { pacientes, diagnosticos, loading: loadingPatients, handleUpdateStatus, handleUpdatePaciente } = usePatients({
     page: 1,
-    pageSize: 5000,
+    pageSize: 5,
     searchQuery: "",
     filters: {
       estado: "Todos",
@@ -25,131 +79,51 @@ export function DashboardView() {
       },
     },
   });
-  const { recibidas, entregadas, loading: loadingDonations } = useDonations({
-    pageRecibidas: 1,
-    pageEntregadas: 1,
-    pageSize: 5000,
-    searchRecibidas: "",
-    searchEntregadas: "",
-    filtersRecibidas: {
-      ayuda: "Todos",
-      fechaRango: [null, null],
-    },
-    filtersEntregadas: {
-      tipoBeneficiario: "Todos",
-      fechaRango: [null, null],
-      ayuda: "Todos",
-      conSoporte: "Todos",
+
+  const { data: metrics, isLoading: loadingMetrics } = useQuery<DashboardMetricsRpc>({
+    queryKey: ["dashboard_metrics", periodo],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_dashboard_metrics", {
+        p_periodo: periodo,
+      });
+
+      if (error) throw error;
+
+      const raw = (data ?? {}) as Partial<DashboardMetricsRpc>;
+      return {
+        total_pacientes_activos: Number(raw.total_pacientes_activos) || 0,
+        pacientes_activos_actual: Number(raw.pacientes_activos_actual) || 0,
+        pacientes_activos_anterior: Number(raw.pacientes_activos_anterior) || 0,
+        recibidas_actual: Number(raw.recibidas_actual) || 0,
+        recibidas_anterior: Number(raw.recibidas_anterior) || 0,
+        entregadas_actual: Number(raw.entregadas_actual) || 0,
+        entregadas_anterior: Number(raw.entregadas_anterior) || 0,
+      };
     },
   });
 
-  const [periodo, setPeriodo] = useState<"diario" | "semanal" | "mensual" | "anual">("mensual");
-
-  const getPeriodDays = (p: "diario" | "semanal" | "mensual" | "anual") => {
-    switch (p) {
-      case "diario": return 1;
-      case "semanal": return 7;
-      case "mensual": return 30;
-      case "anual": return 365;
-    }
-  };
-
-  const getPeriodLabel = (p: "diario" | "semanal" | "mensual" | "anual") => {
-    switch (p) {
-      case "diario": return "vs. día anterior";
-      case "semanal": return "vs. semana anterior";
-      case "mensual": return "vs. mes anterior";
-      case "anual": return "vs. año anterior";
-    }
-  };
-
-  const dias = getPeriodDays(periodo);
   const labelPeriodo = getPeriodLabel(periodo);
 
-  const totalPacientesActivos = pacientes.filter((p) => p.estado === "Activo").length;
-
-  interface HasCreatedAt {
-    created_at?: string;
-  }
-
-  const calcPeriodStats = <T extends HasCreatedAt>(
-    lista: T[],
-    diasPeriodo: number,
-    label: string,
-    getValue: (item: T) => number = () => 1
-  ) => {
-    const hoy = new Date();
-    const hacePeriodo = new Date();
-    hacePeriodo.setDate(hoy.getDate() - diasPeriodo);
-    
-    const haceDoblePeriodo = new Date();
-    haceDoblePeriodo.setDate(hoy.getDate() - (diasPeriodo * 2));
-
-    const totalActual = lista
-      .filter((item) => {
-        if (!item.created_at) return false;
-        const fecha = new Date(item.created_at);
-        return fecha >= hacePeriodo;
-      })
-      .reduce((sum, item) => sum + getValue(item), 0);
-
-    const totalAnterior = lista
-      .filter((item) => {
-        if (!item.created_at) return false;
-        const fecha = new Date(item.created_at);
-        return fecha >= haceDoblePeriodo && fecha < hacePeriodo;
-      })
-      .reduce((sum, item) => sum + getValue(item), 0);
-
-    if (totalActual === 0 && totalAnterior === 0) {
-      return { total: 0, trend: undefined };
-    }
-
-    if (totalAnterior === 0) {
-      return {
-        total: totalActual,
-        trend: {
-          value: 100,
-          type: "up" as const,
-          label: `${label} (inicial)`,
-        }
-      };
-    }
-
-    const diferencia = totalActual - totalAnterior;
-    const porcentaje = Math.round((Math.abs(diferencia) / totalAnterior) * 100);
-
-    return {
-      total: totalActual,
-      trend: {
-        value: porcentaje,
-        type: diferencia >= 0 ? ("up" as const) : ("down" as const),
-        label: label,
-      }
-    };
-  };
-
-  const statsRecibidas = calcPeriodStats(
-    recibidas,
-    dias,
-    labelPeriodo,
-    (item) => Number(item.monto_equivalente_usd) || 0
+  const totalPacientesActivos = metrics?.total_pacientes_activos ?? 0;
+  const trendActivos = buildTrend(
+    metrics?.pacientes_activos_actual ?? 0,
+    metrics?.pacientes_activos_anterior ?? 0,
+    labelPeriodo
   );
-
-  const statsEntregadas = calcPeriodStats(
-    entregadas,
-    dias,
-    labelPeriodo,
-    (item) => Number(item.monto_equivalente) || 0
+  const totalRecibidas = metrics?.recibidas_actual ?? 0;
+  const trendRecibidas = buildTrend(
+    metrics?.recibidas_actual ?? 0,
+    metrics?.recibidas_anterior ?? 0,
+    labelPeriodo
   );
-
-  const statsActivos = calcPeriodStats(
-    pacientes.filter((p) => p.estado === "Activo"),
-    dias,
+  const totalEntregadas = metrics?.entregadas_actual ?? 0;
+  const trendEntregadas = buildTrend(
+    metrics?.entregadas_actual ?? 0,
+    metrics?.entregadas_anterior ?? 0,
     labelPeriodo
   );
 
-  if (loadingPatients || loadingDonations) {
+  if (loadingPatients || loadingMetrics) {
     return (
       <Center style={{ height: "70vh" }}>
         <Stack align="center" gap="md">
@@ -179,7 +153,11 @@ export function DashboardView() {
         </div>
         <SegmentedControl
           value={periodo}
-          onChange={(value) => setPeriodo(value as any)}
+          onChange={(value) => {
+            if (isDashboardPeriodo(value)) {
+              setPeriodo(value);
+            }
+          }}
           data={[
             { label: "Diario", value: "diario" },
             { label: "Semanal", value: "semanal" },
@@ -198,31 +176,31 @@ export function DashboardView() {
             value={totalPacientesActivos}
             icon={<IconActivity size={48} />}
             color="teal"
-            trend={statsActivos.trend}
+            trend={trendActivos}
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 4 }}>
           <StatCard
             title="Donaciones Recibidas"
-            value={`$ ${statsRecibidas.total.toLocaleString("es-ES", {
+            value={`$ ${totalRecibidas.toLocaleString("es-ES", {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}`}
             icon={<IconHeartHandshake size={48} />}
             color="blue"
-            trend={statsRecibidas.trend}
+            trend={trendRecibidas}
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 4 }}>
           <StatCard
             title="Donaciones Entregadas"
-            value={`$ ${statsEntregadas.total.toLocaleString("es-ES", {
+            value={`$ ${totalEntregadas.toLocaleString("es-ES", {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}`}
             icon={<IconCash size={48} />}
             color="green"
-            trend={statsEntregadas.trend}
+            trend={trendEntregadas}
           />
         </Grid.Col>
       </Grid>
