@@ -450,9 +450,7 @@ export const EditPatientModal: React.FC<EditPatientModalProps> = ({
       radius="md"
       overlayProps={{
         backgroundOpacity: 0.55,
-        blur: 3,
       }}
-      transitionProps={{ transition: "fade", duration: 200 }}
     >
       {opened && (
         <EditPatientForm

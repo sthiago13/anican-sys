@@ -163,7 +163,7 @@ export function DonationsView() {
       const dataToExport = await fetchExportRecibidas();
       const filename = `donaciones_recibidas_${dayjs().format("YYYY-MM-DD")}`;
       if (format === "excel") {
-        exportToExcel(
+        await exportToExcel(
           dataToExport,
           recibidasExportColumns,
           filename,
@@ -185,7 +185,7 @@ export function DonationsView() {
       const dataToExport = await fetchExportEntregadas();
       const filename = `ayudas_entregadas_${dayjs().format("YYYY-MM-DD")}`;
       if (format === "excel") {
-        exportToExcel(
+        await exportToExcel(
           dataToExport,
           entregadasExportColumns,
           filename,

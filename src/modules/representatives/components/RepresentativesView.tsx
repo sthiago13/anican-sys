@@ -95,7 +95,7 @@ export function RepresentativesView() {
       const dataToExport = await fetchExportData();
       const filename = `representantes_anican_${dayjs().format("YYYY-MM-DD")}`;
       if (format === "excel") {
-        exportToExcel(dataToExport, repExportColumns, filename, "Representantes");
+        await exportToExcel(dataToExport, repExportColumns, filename, "Representantes");
       } else {
         exportToCSV(dataToExport, repExportColumns, filename);
       }

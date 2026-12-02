@@ -30,9 +30,14 @@ import { useBranding } from "../../settings/hooks/useBranding";
 import { FinancialsChart } from "./FinancialsChart";
 import { DistributionChart } from "./DistributionChart";
 import { DemographicsChart } from "./DemographicsChart";
-import { utils, writeFile } from "xlsx";
 import dayjs from "dayjs";
-import { exportToCSV, type ColumnDefinition } from "../../../utils/exportUtils";
+import {
+  exportToCSV,
+  exportMultiSheetToExcel,
+  type ColumnDefinition,
+  type MultiSheetDefinition,
+  type CellPrimitive,
+} from "../../../utils/exportUtils";
 import { type ReportFinancialPoint } from "../types";
 
 export const ReportsView: React.FC = () => {
@@ -59,10 +64,28 @@ export const ReportsView: React.FC = () => {
     fechaInicio,
   );
   const [tempFechaFin, setTempFechaFin] = React.useState<Date | null>(fechaFin);
+  const [exportingExcel, setExportingExcel] = React.useState(false);
+  const [isPrinting, setIsPrinting] = React.useState(false);
+  const printTimerRef = React.useRef<number | null>(null);
   const [prevFechas, setPrevFechas] = React.useState({
     inicio: fechaInicio,
     fin: fechaFin,
   });
+
+  React.useEffect(() => {
+    const onBeforePrint = () => setIsPrinting(true);
+    const onAfterPrint = () => setIsPrinting(false);
+
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+      if (printTimerRef.current !== null) {
+        window.clearTimeout(printTimerRef.current);
+      }
+    };
+  }, []);
 
   if (fechaInicio !== prevFechas.inicio || fechaFin !== prevFechas.fin) {
     setPrevFechas({ inicio: fechaInicio, fin: fechaFin });
@@ -71,7 +94,7 @@ export const ReportsView: React.FC = () => {
   }
 
   // Función para exportar a Excel consolidando múltiples reportes en pestañas estructuradas
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (
       financialsChartData.length === 0 &&
       categoriesChartData.length === 0 &&
@@ -79,145 +102,135 @@ export const ReportsView: React.FC = () => {
     )
       return;
 
-    const wb = utils.book_new();
+    try {
+      setExportingExcel(true);
+      const sheets: MultiSheetDefinition[] = [];
 
-    const autoFitColumns = (aoa: unknown[][]) => {
-      if (aoa.length === 0) return [];
-      const colCount = Math.max(...aoa.map((row) => row.length));
-      const widths: { wch: number }[] = [];
-      for (let c = 0; c < colCount; c++) {
-        let maxLen = 12;
-        aoa.forEach((row) => {
-          const val = row[c];
-          if (val !== undefined && val !== null) {
-            const str = String(val);
-            if (str.length > maxLen) maxLen = str.length;
-          }
-        });
-        widths.push({ wch: Math.min(maxLen + 4, 55) });
-      }
-      return widths;
-    };
-
-    // Hoja 1: Resumen Ejecutivo
-    const resumenData = [
-      [(branding.nombre_fundacion || "FUNDACIÓN ANICAN").toUpperCase(), ""],
-      ["Reporte de Gestión - Resumen Ejecutivo", ""],
-      ["Periodo:", getFormattedPeriod()],
-      ["Fecha de Generación:", dayjs().format("DD/MM/YYYY hh:mm A")],
-      ["", ""],
-      ["Métrica", "Valor"],
-      [
-        "Donaciones Recibidas (Ingresos)",
-        `$ ${summary.totalIngresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
-      ],
-      [
-        "Ayudas Entregadas (Inversión)",
-        `$ ${summary.totalEgresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
-      ],
-      [
-        "Balance Neto",
-        `$ ${summary.balanceNetoUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
-      ],
-      ["Niños Beneficiados (Periodo)", summary.pacientesUnicosBeneficiados],
-      [
-        "Volumen de Ayudas Otorgadas",
-        `${summary.ayudasTotalesEntregadas} unidades`,
-      ],
-      ["Total Pacientes Activos", pacientesTotales],
-    ];
-    const wsResumen = utils.aoa_to_sheet(resumenData);
-    wsResumen["!cols"] = autoFitColumns(resumenData);
-    utils.book_append_sheet(wb, wsResumen, "Resumen Ejecutivo");
-
-    // Hoja 2: Finanzas Históricas
-    if (financialsChartData.length > 0) {
-      const finData = [
-        ["Periodo", "Ingresos (USD)", "Egresos (USD)", "Balance Neto (USD)"],
-        ...financialsChartData.map((item) => [
-          item.periodo,
-          item.ingresos,
-          item.egresos,
-          Number((item.ingresos - item.egresos).toFixed(2)),
-        ]),
-      ];
-      const wsFin = utils.aoa_to_sheet(finData);
-      wsFin["!cols"] = autoFitColumns(finData);
-      utils.book_append_sheet(wb, wsFin, "Historial Financiero");
-    }
-
-    // Hoja 3: Distribución de Ayudas
-    if (categoriesChartData.length > 0) {
-      const totalCat = categoriesChartData.reduce(
-        (sum, item) => sum + item.value,
-        0,
-      );
-      const catData = [
-        ["Categoría de Ayuda", "Total Invertido (USD)", "Porcentaje (%)"],
-        ...categoriesChartData.map((item) => {
-          const porcentaje =
-            totalCat > 0
-              ? Number(((item.value / totalCat) * 100).toFixed(2))
-              : 0;
-          return [item.name, item.value, porcentaje];
-        }),
-      ];
-      const wsCat = utils.aoa_to_sheet(catData);
-      wsCat["!cols"] = autoFitColumns(catData);
-      utils.book_append_sheet(wb, wsCat, "Distribución de Ayudas");
-    }
-
-    // Hoja 4: Demografía por Diagnóstico
-    if (diagnosticsDemographics.length > 0) {
-      const totalDiag = diagnosticsDemographics.reduce(
-        (sum, d) => sum + d.cantidad,
-        0,
-      );
-      const diagData = [
-        [
-          "Diagnóstico Oncopedíatrico",
-          "Pacientes Activos (Niños)",
-          "Porcentaje (%)",
-        ],
-        ...diagnosticsDemographics.map((item) => {
-          const pct =
-            totalDiag > 0
-              ? Number(((item.cantidad / totalDiag) * 100).toFixed(2))
-              : 0;
-          return [item.label, item.cantidad, pct];
-        }),
-      ];
-      const wsDiag = utils.aoa_to_sheet(diagData);
-      wsDiag["!cols"] = autoFitColumns(diagData);
-      utils.book_append_sheet(wb, wsDiag, "Demografía - Diagnósticos");
-    }
-
-    // Hoja 5: Demografía por Edad y Sexo
-    if (ageDemographics.length > 0 || sexDemographics.length > 0) {
-      const totalSex = sexDemographics.reduce((sum, s) => sum + s.cantidad, 0);
-      const demoEdadSexoData = [
-        ["RANGO DE EDAD", "CANTIDAD DE NIÑOS"],
-        ...ageDemographics.map((item) => [item.label, item.cantidad]),
+      // Hoja 1: Resumen Ejecutivo
+      const resumenData: CellPrimitive[][] = [
+        [(branding.nombre_fundacion || "FUNDACIÓN ANICAN").toUpperCase(), ""],
+        ["Reporte de Gestión - Resumen Ejecutivo", ""],
+        ["Periodo:", getFormattedPeriod()],
+        ["Fecha de Generación:", dayjs().format("DD/MM/YYYY hh:mm A")],
         ["", ""],
-        ["DISTRIBUCIÓN POR SEXO", "CANTIDAD", "PORCENTAJE (%)"],
-        ...sexDemographics.map((item) => {
-          const pct =
-            totalSex > 0
-              ? Number(((item.cantidad / totalSex) * 100).toFixed(2))
-              : 0;
-          return [item.label, item.cantidad, pct];
-        }),
+        ["Métrica", "Valor"],
+        [
+          "Donaciones Recibidas (Ingresos)",
+          `$ ${summary.totalIngresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+        ],
+        [
+          "Ayudas Entregadas (Inversión)",
+          `$ ${summary.totalEgresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+        ],
+        [
+          "Balance Neto",
+          `$ ${summary.balanceNetoUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+        ],
+        ["Niños Beneficiados (Periodo)", summary.pacientesUnicosBeneficiados],
+        [
+          "Volumen de Ayudas Otorgadas",
+          `${summary.ayudasTotalesEntregadas} unidades`,
+        ],
+        ["Total Pacientes Activos", pacientesTotales],
       ];
-      const wsDemo = utils.aoa_to_sheet(demoEdadSexoData);
-      wsDemo["!cols"] = autoFitColumns(demoEdadSexoData);
-      utils.book_append_sheet(wb, wsDemo, "Demografía - Edad y Sexo");
-    }
+      sheets.push({
+        name: "Resumen Ejecutivo",
+        rows: resumenData,
+        boldRowIndices: [0, 5],
+      });
 
-    // Descargar el libro .xlsx consolidado
-    writeFile(
-      wb,
-      `reporte_gestion_anican_${dayjs().format("YYYY-MM-DD")}.xlsx`,
-    );
+      // Hoja 2: Finanzas Históricas
+      if (financialsChartData.length > 0) {
+        const finData: CellPrimitive[][] = [
+          ["Periodo", "Ingresos (USD)", "Egresos (USD)", "Balance Neto (USD)"],
+          ...financialsChartData.map((item) => [
+            item.periodo,
+            item.ingresos,
+            item.egresos,
+            Number((item.ingresos - item.egresos).toFixed(2)),
+          ]),
+        ];
+        sheets.push({ name: "Historial Financiero", rows: finData });
+      }
+
+      // Hoja 3: Distribución de Ayudas
+      if (categoriesChartData.length > 0) {
+        const totalCat = categoriesChartData.reduce(
+          (sum, item) => sum + item.value,
+          0,
+        );
+        const catData: CellPrimitive[][] = [
+          ["Categoría de Ayuda", "Total Invertido (USD)", "Porcentaje (%)"],
+          ...categoriesChartData.map((item) => {
+            const porcentaje =
+              totalCat > 0
+                ? Number(((item.value / totalCat) * 100).toFixed(2))
+                : 0;
+            return [item.name, item.value, porcentaje];
+          }),
+        ];
+        sheets.push({ name: "Distribución de Ayudas", rows: catData });
+      }
+
+      // Hoja 4: Demografía por Diagnóstico
+      if (diagnosticsDemographics.length > 0) {
+        const totalDiag = diagnosticsDemographics.reduce(
+          (sum, d) => sum + d.cantidad,
+          0,
+        );
+        const diagData: CellPrimitive[][] = [
+          [
+            "Diagnóstico Oncopedíatrico",
+            "Pacientes Activos (Niños)",
+            "Porcentaje (%)",
+          ],
+          ...diagnosticsDemographics.map((item) => {
+            const pct =
+              totalDiag > 0
+                ? Number(((item.cantidad / totalDiag) * 100).toFixed(2))
+                : 0;
+            return [item.label, item.cantidad, pct];
+          }),
+        ];
+        sheets.push({ name: "Demografía - Diagnósticos", rows: diagData });
+      }
+
+      // Hoja 5: Demografía por Edad y Sexo
+      if (ageDemographics.length > 0 || sexDemographics.length > 0) {
+        const totalSex = sexDemographics.reduce(
+          (sum, s) => sum + s.cantidad,
+          0,
+        );
+        const sexoHeaderIdx = ageDemographics.length + 2;
+        const demoEdadSexoData: CellPrimitive[][] = [
+          ["RANGO DE EDAD", "CANTIDAD DE NIÑOS"],
+          ...ageDemographics.map((item) => [item.label, item.cantidad]),
+          ["", ""],
+          ["DISTRIBUCIÓN POR SEXO", "CANTIDAD", "PORCENTAJE (%)"],
+          ...sexDemographics.map((item) => {
+            const pct =
+              totalSex > 0
+                ? Number(((item.cantidad / totalSex) * 100).toFixed(2))
+                : 0;
+            return [item.label, item.cantidad, pct];
+          }),
+        ];
+        sheets.push({
+          name: "Demografía - Edad y Sexo",
+          rows: demoEdadSexoData,
+          boldRowIndices: [0, sexoHeaderIdx],
+        });
+      }
+
+      await exportMultiSheetToExcel(
+        sheets,
+        `reporte_gestion_anican_${dayjs().format("YYYY-MM-DD")}`,
+      );
+    } catch (err) {
+      console.error("Error al exportar reporte a Excel:", err);
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   // Función para exportar los datos financieros a CSV reutilizando exportToCSV centralizado
@@ -241,9 +254,18 @@ export const ReportsView: React.FC = () => {
     );
   };
 
-  // Acción para imprimir el reporte en formato PDF
+  // Reajustar contenedores al ancho de hoja horizontal antes de imprimir para que Recharts redibuje sin recortes
   const handlePrint = () => {
-    window.print();
+    setIsPrinting(true);
+    if (printTimerRef.current !== null) {
+      window.clearTimeout(printTimerRef.current);
+    }
+    requestAnimationFrame(() => {
+      printTimerRef.current = window.setTimeout(() => {
+        printTimerRef.current = null;
+        window.print();
+      }, 120);
+    });
   };
 
   const getFormattedPeriod = () => {
@@ -287,7 +309,10 @@ export const ReportsView: React.FC = () => {
         };
 
   return (
-    <Stack gap="xl" className="anican-fade-in printable-report">
+    <Stack
+      gap="xl"
+      className={`anican-fade-in printable-report${isPrinting ? " is-printing" : ""}`}
+    >
       {/* -------------------------------------------------------------
           MEMBRETE DE IMPRESIÓN (Invisible en pantalla, visible en PDF)
           ------------------------------------------------------------- */}
@@ -391,6 +416,7 @@ export const ReportsView: React.FC = () => {
             color="teal"
             leftSection={<IconFileSpreadsheet size={18} />}
             onClick={handleExportExcel}
+            loading={exportingExcel}
             radius="md"
             disabled={
               financialsChartData.length === 0 &&
@@ -494,7 +520,7 @@ export const ReportsView: React.FC = () => {
 
         <Stack gap="md">
           {/* Fila 1: KPIs Financieros principales (3 columnas holgadas) */}
-          <Grid>
+          <Grid className="print-cols-3">
             <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
               <StatCard
                 title="Donaciones Recibidas"
@@ -576,12 +602,12 @@ export const ReportsView: React.FC = () => {
         />
       </Stack>
 
-      <Divider my="sm" className="print-page-break" />
+      <Divider my="sm" />
 
       {/* -------------------------------------------------------------
           DISTRIBUCIÓN DE AYUDAS
           ------------------------------------------------------------- */}
-      <Stack gap="xs">
+      <Stack gap="xs" className="print-page-break">
         <Title order={2} c="var(--anican-azul-oscuro)" size={20}>
           Desglose y Distribución de Ayudas
         </Title>

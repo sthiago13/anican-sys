@@ -73,7 +73,7 @@ export const DemographicsChart: React.FC<DemographicsChartProps> = ({
 
           {hasDiagnostics ? (
             <Grid align="center">
-              <Grid.Col span={{ base: 12, md: 7 }}>
+              <Grid.Col span={{ base: 12, md: 7 }} className="print-full-width">
                 <BarChart
                   h={Math.max(220, diagnosticsData.length * 40)}
                   data={diagnosticsData}

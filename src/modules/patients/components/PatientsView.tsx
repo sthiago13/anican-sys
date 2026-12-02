@@ -110,7 +110,7 @@ export function PatientsView() {
       const dataToExport = await fetchExportData();
       const filename = `pacientes_anican_${dayjs().format("YYYY-MM-DD")}`;
       if (format === "excel") {
-        exportToExcel(dataToExport, patientExportColumns, filename, "Pacientes");
+        await exportToExcel(dataToExport, patientExportColumns, filename, "Pacientes");
       } else {
         exportToCSV(dataToExport, patientExportColumns, filename);
       }

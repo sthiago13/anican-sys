@@ -134,6 +134,16 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
     return max > 0 ? Math.ceil(max * 1.15) : 100;
   }, [chartData, filters.viewMode]);
 
+  const hasCustomFilter =
+    filters.category !== "Todas" || filters.viewMode !== "ambos";
+  const viewModeLabel =
+    filters.viewMode === "ingresos"
+      ? "Solo Ingresos"
+      : filters.viewMode === "egresos"
+        ? "Solo Egresos"
+        : "Ambos";
+  const manyPeriods = chartData.length > 12;
+
   return (
     <Card
       withBorder
@@ -168,25 +178,54 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
             <Text size="xs" c="dimmed">
               Evolución de donaciones recibidas vs. entregadas en USD
             </Text>
+            {hasCustomFilter && (
+              <Text size="xs" c="dimmed" fw={500} className="print-only" mt={2}>
+                Filtro aplicado: {filters.category} · {viewModeLabel}
+              </Text>
+            )}
           </div>
 
-          <FilterBar
-            configs={filterConfigs}
-            values={filters}
-            initialValues={initialFilters}
-            onChange={(newValues) => setFilters(newValues as typeof initialFilters)}
-          />
+          <div className="no-print">
+            <FilterBar
+              configs={filterConfigs}
+              values={filters}
+              initialValues={initialFilters}
+              onChange={(newValues) =>
+                setFilters(newValues as typeof initialFilters)
+              }
+            />
+          </div>
         </Group>
       </Stack>
 
       {hasData ? (
         <AreaChart
-          h={340}
+          h={manyPeriods ? 360 : 340}
           data={chartData}
           dataKey="periodo"
           yAxisProps={{
-            width: 120,
+            width: 96,
             domain: [0, maxYValue],
+          }}
+          xAxisProps={{
+            interval: chartData.length > 24 ? "preserveStartEnd" : 0,
+            padding: { left: 10, right: 18 },
+            ...(manyPeriods
+              ? {
+                  angle: -30,
+                  textAnchor: "end",
+                  height: 52,
+                  tick: { fontSize: 11, fill: "currentColor" },
+                }
+              : {}),
+          }}
+          areaChartProps={{
+            margin: {
+              top: 10,
+              right: 24,
+              left: 0,
+              bottom: manyPeriods ? 12 : 4,
+            },
           }}
           series={seriesToDisplay}
           curveType="monotone"

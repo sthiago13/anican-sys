@@ -197,9 +197,7 @@ export const RepresentativeModal: React.FC<RepresentativeModalProps> = ({
       size="md"
       overlayProps={{
         backgroundOpacity: 0.55,
-        blur: 3,
       }}
-      transitionProps={{ transition: "fade", duration: 200 }}
     >
       {opened && (
         <RepresentativeForm
