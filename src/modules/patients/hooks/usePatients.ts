@@ -245,6 +245,8 @@ export function usePatients({
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["pacientes"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard_metrics"] });
+      void queryClient.invalidateQueries({ queryKey: ["reports_summary"] });
     },
   });
 
@@ -306,6 +308,8 @@ export function usePatients({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["pacientes"] });
       void queryClient.invalidateQueries({ queryKey: ["representantes"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard_metrics"] });
+      void queryClient.invalidateQueries({ queryKey: ["reports_summary"] });
     },
   });
 

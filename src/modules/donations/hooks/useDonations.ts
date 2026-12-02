@@ -8,6 +8,9 @@ import {
   type DonacionPendiente,
   type DonacionPendienteEdicion,
   type DestinoDonacionPublico,
+  type DonationsStats,
+  type DonationsPeriodKey,
+  type DonationPeriodStats,
   type RecibidasFilters,
   type EntregadasFilters,
   type PendientesFilters,
@@ -17,6 +20,48 @@ import {
   fetchFilteredDonacionesPendientes,
   fetchFilteredDonacionesRecibidas,
 } from "./donationsQueries";
+
+interface DonationsStatsRpcPeriod {
+  recibido_monetario?: number;
+  entregado_monetario?: number;
+  entregadas_count?: number;
+}
+
+interface DonationsStatsRpcResponse {
+  total_recibido_monetario?: number;
+  total_entregado_monetario?: number;
+  total_recibidas_count?: number;
+  total_entregadas_count?: number;
+  por_periodo?: Partial<Record<DonationsPeriodKey, DonationsStatsRpcPeriod>>;
+}
+
+const EMPTY_PERIOD_STATS: DonationPeriodStats = {
+  recibidoMonetario: 0,
+  entregadoMonetario: 0,
+  entregadasCount: 0,
+};
+
+const DEFAULT_DONATIONS_STATS: DonationsStats = {
+  totalEntregadoMonetario: 0,
+  totalRecibidoMonetario: 0,
+  totalRecibidasCount: 0,
+  totalEntregadasCount: 0,
+  porPeriodo: {
+    dia: EMPTY_PERIOD_STATS,
+    semana: EMPTY_PERIOD_STATS,
+    mes: EMPTY_PERIOD_STATS,
+    ano: EMPTY_PERIOD_STATS,
+    historico: EMPTY_PERIOD_STATS,
+  },
+};
+
+function mapPeriodStats(raw?: DonationsStatsRpcPeriod): DonationPeriodStats {
+  return {
+    recibidoMonetario: Number(raw?.recibido_monetario) || 0,
+    entregadoMonetario: Number(raw?.entregado_monetario) || 0,
+    entregadasCount: Number(raw?.entregadas_count) || 0,
+  };
+}
 
 interface UseDonationsParams {
   pageRecibidas: number;
@@ -75,61 +120,32 @@ export function useDonations({
     staleTime: 1000 * 60 * 10,
   });
 
-  const {
-    data: stats = {
-      totalEntregadoMonetario: 0,
-      totalRecibidoMonetario: 0,
-      totalRecibidasCount: 0,
-      totalEntregadasCount: 0,
-      allRecibidasStats: [],
-      allEntregadasStats: [],
-    },
-    isLoading: loadingStats,
-  } = useQuery({
-    queryKey: ["donations_stats"],
-    queryFn: async () => {
-      const [recRes, entRes] = await Promise.all([
-        supabase
-          .from("donaciones_recibidas")
-          .select("fecha, created_at, monto_equivalente_usd"),
-        supabase
-          .from("donaciones_entregadas")
-          .select("fecha, created_at, monto_equivalente"),
-      ]);
+  const { data: stats = DEFAULT_DONATIONS_STATS, isLoading: loadingStats } =
+    useQuery<DonationsStats>({
+      queryKey: ["donations_stats"],
+      queryFn: async () => {
+        const { data, error } = await supabase.rpc("get_donations_stats");
 
-      if (recRes.error) throw recRes.error;
-      if (entRes.error) throw entRes.error;
+        if (error) throw error;
 
-      const recData = recRes.data || [];
-      const entData = entRes.data || [];
+        const raw = (data ?? {}) as DonationsStatsRpcResponse;
+        const porPeriodoRaw = raw.por_periodo ?? {};
 
-      const totalRecibidoMonetario = recData.reduce(
-        (acc, curr) => acc + (Number(curr.monto_equivalente_usd) || 0),
-        0,
-      );
-      const totalEntregadoMonetario = entData.reduce(
-        (acc, curr) => acc + (Number(curr.monto_equivalente) || 0),
-        0,
-      );
-
-      return {
-        totalEntregadoMonetario,
-        totalRecibidoMonetario,
-        totalRecibidasCount: recData.length,
-        totalEntregadasCount: entData.length,
-        allRecibidasStats: recData as Array<{
-          fecha?: string;
-          created_at?: string;
-          monto_equivalente_usd?: number;
-        }>,
-        allEntregadasStats: entData as Array<{
-          fecha?: string;
-          created_at?: string;
-          monto_equivalente?: number;
-        }>,
-      };
-    },
-  });
+        return {
+          totalRecibidoMonetario: Number(raw.total_recibido_monetario) || 0,
+          totalEntregadoMonetario: Number(raw.total_entregado_monetario) || 0,
+          totalRecibidasCount: Number(raw.total_recibidas_count) || 0,
+          totalEntregadasCount: Number(raw.total_entregadas_count) || 0,
+          porPeriodo: {
+            dia: mapPeriodStats(porPeriodoRaw.dia),
+            semana: mapPeriodStats(porPeriodoRaw.semana),
+            mes: mapPeriodStats(porPeriodoRaw.mes),
+            ano: mapPeriodStats(porPeriodoRaw.ano),
+            historico: mapPeriodStats(porPeriodoRaw.historico),
+          },
+        };
+      },
+    });
 
   const { data: recibidasData, isLoading: loadingRecibidas } = useQuery({
     queryKey: [
@@ -221,8 +237,9 @@ export function useDonations({
 
   const invalidateMovementDerivedQueries = () => {
     void queryClient.invalidateQueries({ queryKey: ["donations_stats"] });
+    void queryClient.invalidateQueries({ queryKey: ["dashboard_metrics"] });
+    void queryClient.invalidateQueries({ queryKey: ["reports_summary"] });
     void queryClient.invalidateQueries({ queryKey: ["caja_snapshot"] });
-    void queryClient.invalidateQueries({ queryKey: ["reports_data"] });
   };
 
   const aprobarPendienteMutation = useMutation({

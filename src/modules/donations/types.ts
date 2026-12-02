@@ -115,4 +115,19 @@ export interface PendientesFilters {
   fechaRango: [Date | null, Date | null];
 }
 
+export type DonationsPeriodKey = 'dia' | 'semana' | 'mes' | 'ano' | 'historico';
+
+export interface DonationPeriodStats {
+  recibidoMonetario: number;
+  entregadoMonetario: number;
+  entregadasCount: number;
+}
+
+export interface DonationsStats {
+  totalEntregadoMonetario: number;
+  totalRecibidoMonetario: number;
+  totalRecibidasCount: number;
+  totalEntregadasCount: number;
+  porPeriodo: Record<DonationsPeriodKey, DonationPeriodStats>;
+}
 

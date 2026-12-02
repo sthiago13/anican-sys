@@ -28,7 +28,6 @@ import {
 } from "../types";
 import { exportToExcel, exportToCSV } from "../../../utils/exportUtils";
 import {
-  calculateDonationPeriodStats,
   entregadasExportColumns,
   recibidasExportColumns,
   type PeriodoDonationStats,
@@ -270,15 +269,7 @@ export function DonationsView() {
     ];
   }, [ayudas]);
 
-  const calcDonationStats = useMemo(
-    () =>
-      calculateDonationPeriodStats(
-        stats.allRecibidasStats || [],
-        stats.allEntregadasStats || [],
-        periodoStats,
-      ),
-    [stats.allRecibidasStats, stats.allEntregadasStats, periodoStats],
-  );
+  const calcDonationStats = stats.porPeriodo[periodoStats];
 
   return (
     <Stack gap="xl" className="anican-fade-in">

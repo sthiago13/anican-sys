@@ -45,14 +45,13 @@ export const ReportsView: React.FC = () => {
     setFechaFin,
     summary,
     financialsChartData,
+    financialsByCategoryData,
     categoriesChartData,
     topAidsChartData,
     diagnosticsDemographics,
     sexDemographics,
     ageDemographics,
     pacientesTotales,
-    filtradasRecibidas,
-    filtradasEntregadas,
   } = useReportsData();
 
   // Estados locales temporales para retrasar la actualización de filtros
@@ -573,8 +572,7 @@ export const ReportsView: React.FC = () => {
           Histórico de Finanzas
         </Title>
         <FinancialsChart
-          recibidas={filtradasRecibidas}
-          entregadas={filtradasEntregadas}
+          monthlyByCategory={financialsByCategoryData}
         />
       </Stack>
 

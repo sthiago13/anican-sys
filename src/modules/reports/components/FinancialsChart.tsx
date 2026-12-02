@@ -10,15 +10,11 @@ import { AreaChart } from "@mantine/charts";
 import { IconFilter, IconTrendingUp } from "@tabler/icons-react";
 import { FilterBar } from "../../../components/UI/FilterSystem/FilterBar";
 import { type FilterConfig } from "../../../components/UI/FilterSystem/types";
-import {
-  type DonacionRecibida,
-  type DonacionEntregada,
-} from "../../donations/types";
+import { type ReportMonthlyCategoryPoint } from "../types";
 import dayjs from "dayjs";
 
 interface FinancialsChartProps {
-  recibidas: DonacionRecibida[];
-  entregadas: DonacionEntregada[];
+  monthlyByCategory: ReportMonthlyCategoryPoint[];
 }
 
 const initialFilters = {
@@ -27,22 +23,16 @@ const initialFilters = {
 };
 
 export const FinancialsChart: React.FC<FinancialsChartProps> = ({
-  recibidas,
-  entregadas,
+  monthlyByCategory,
 }) => {
   const [filters, setFilters] = useState(initialFilters);
 
   // Obtener lista única de categorías disponibles
   const categoryOptions = useMemo(() => {
     const categorySet = new Set<string>();
-    entregadas.forEach((item) => {
-      if (item.catalogo_ayudas?.categoria) {
-        categorySet.add(item.catalogo_ayudas.categoria);
-      }
-    });
-    recibidas.forEach((item) => {
-      if (item.catalogo_ayudas?.categoria) {
-        categorySet.add(item.catalogo_ayudas.categoria);
+    monthlyByCategory.forEach((item) => {
+      if (item.categoria) {
+        categorySet.add(item.categoria);
       }
     });
     return [
@@ -51,7 +41,7 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
         .sort()
         .map((c) => ({ value: c, label: c })),
     ];
-  }, [entregadas, recibidas]);
+  }, [monthlyByCategory]);
 
   const filterConfigs: FilterConfig[] = useMemo(
     () => [
@@ -81,36 +71,18 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
   const chartData = useMemo(() => {
     const dataMap: Record<string, { ingresos: number; egresos: number }> = {};
 
-    // Filtrar ingresos
-    recibidas.forEach((item) => {
-      if (!item.fecha) return;
+    monthlyByCategory.forEach((item) => {
       if (
         filters.category !== "Todas" &&
-        item.catalogo_ayudas?.categoria !== filters.category
+        item.categoria !== filters.category
       ) {
         return;
       }
-      const mesStr = dayjs(item.fecha).format("YYYY-MM");
-      if (!dataMap[mesStr]) {
-        dataMap[mesStr] = { ingresos: 0, egresos: 0 };
+      if (!dataMap[item.mes]) {
+        dataMap[item.mes] = { ingresos: 0, egresos: 0 };
       }
-      dataMap[mesStr].ingresos += Number(item.monto_equivalente_usd) || 0;
-    });
-
-    // Filtrar egresos
-    entregadas.forEach((item) => {
-      if (!item.fecha) return;
-      if (
-        filters.category !== "Todas" &&
-        item.catalogo_ayudas?.categoria !== filters.category
-      ) {
-        return;
-      }
-      const mesStr = dayjs(item.fecha).format("YYYY-MM");
-      if (!dataMap[mesStr]) {
-        dataMap[mesStr] = { ingresos: 0, egresos: 0 };
-      }
-      dataMap[mesStr].egresos += Number(item.monto_equivalente) || 0;
+      dataMap[item.mes].ingresos += item.ingresos;
+      dataMap[item.mes].egresos += item.egresos;
     });
 
     return Object.keys(dataMap)
@@ -123,7 +95,7 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
           egresos: Number(dataMap[key].egresos.toFixed(2)),
         };
       });
-  }, [recibidas, entregadas, filters.category]);
+  }, [monthlyByCategory, filters.category]);
 
   const hasData = chartData.length > 0;
 

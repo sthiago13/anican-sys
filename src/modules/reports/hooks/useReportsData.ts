@@ -1,13 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../../config/supabase";
 import {
-  type DonacionRecibida,
-  type DonacionEntregada,
-} from "../../donations/types";
-import { type Paciente } from "../../patients/types";
-import {
   type ReportFinancialPoint,
+  type ReportMonthlyCategoryPoint,
   type ReportCategoryPoint,
   type ReportTopAidPoint,
   type ReportDemographicsPoint,
@@ -18,335 +14,174 @@ import "dayjs/locale/es";
 
 dayjs.locale("es");
 
-interface RawPacienteReportRow {
-  id: string;
-  nombres: string;
-  apellidos: string;
-  fecha_nacimiento: string;
-  sexo: string | null;
-  estado: Paciente["estado"];
-  created_at: string;
-  diagnosticos: { nombre: string } | { nombre: string }[] | null;
+interface ReportsSummaryRpcPayload {
+  summary?: {
+    total_ingresos_usd?: number;
+    total_egresos_usd?: number;
+    balance_neto_usd?: number;
+    pacientes_unicos_beneficiados?: number;
+    ayudas_totales_entregadas?: number;
+  };
+  financials_monthly?: Array<{
+    mes?: string;
+    ingresos?: number;
+    egresos?: number;
+  }>;
+  financials_monthly_by_category?: Array<{
+    mes?: string;
+    categoria?: string | null;
+    ingresos?: number;
+    egresos?: number;
+  }>;
+  categories_distribution?: Array<{
+    name?: string;
+    value?: number;
+  }>;
+  top_aids?: Array<{
+    nombre?: string;
+    cantidad?: number;
+  }>;
+  pacientes_totales?: number;
+  diagnostics_demographics?: Array<{
+    label?: string;
+    cantidad?: number;
+  }>;
+  sex_demographics?: Array<{
+    label?: string;
+    cantidad?: number;
+  }>;
+  age_demographics?: Array<{
+    label?: string;
+    cantidad?: number;
+  }>;
 }
 
-async function fetchReportsDataset() {
-  const [recRes, entRes, pacRes] = await Promise.all([
-    supabase.from("donaciones_recibidas").select(`
-      *,
-      catalogo_ayudas (
-        nombre_articulo,
-        categoria
-      )
-    `),
-    supabase.from("donaciones_entregadas").select(`
-      *,
-      pacientes (
-        nombres,
-        apellidos
-      ),
-      catalogo_ayudas (
-        nombre_articulo,
-        categoria
-      )
-    `),
-    supabase.from("pacientes").select(`
-      id,
-      nombres,
-      apellidos,
-      fecha_nacimiento,
-      sexo,
-      estado,
-      created_at,
-      diagnosticos (
-        nombre
-      )
-    `),
-  ]);
+const DEFAULT_SUMMARY: ReportsSummary = {
+  totalIngresosUsd: 0,
+  totalEgresosUsd: 0,
+  balanceNetoUsd: 0,
+  pacientesUnicosBeneficiados: 0,
+  ayudasTotalesEntregadas: 0,
+};
 
-  if (recRes.error) throw recRes.error;
-  if (entRes.error) throw entRes.error;
-  if (pacRes.error) throw pacRes.error;
-
-  const mappedPacientes: Paciente[] = (
-    (pacRes.data as unknown as RawPacienteReportRow[] | null) ?? []
-  ).map((pac) => {
-    const diag = Array.isArray(pac.diagnosticos)
-      ? pac.diagnosticos[0]
-      : pac.diagnosticos;
-
-    return {
-      id: pac.id,
-      nombres: pac.nombres,
-      apellidos: pac.apellidos,
-      fecha_nacimiento: pac.fecha_nacimiento,
-      sexo: pac.sexo || undefined,
-      estado: pac.estado,
-      created_at: pac.created_at,
-      representante_nombre: "—",
-      diagnostico_nombre: diag ? diag.nombre : "Sin diagnóstico",
-    };
-  });
-
-  return {
-    recibidas: (recRes.data || []) as DonacionRecibida[],
-    entregadas: (entRes.data || []) as unknown as DonacionEntregada[],
-    pacientes: mappedPacientes,
-  };
+function formatMonthLabel(mesKey: string): string {
+  const nombreMes = dayjs(`${mesKey}-01`).format("MMM YY");
+  return nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1);
 }
 
 export function useReportsData() {
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: ["reports_data"],
-    queryFn: fetchReportsDataset,
-  });
-
-  const recibidas = useMemo(() => data?.recibidas ?? [], [data?.recibidas]);
-  const entregadas = useMemo(() => data?.entregadas ?? [], [data?.entregadas]);
-  const pacientes = useMemo(() => data?.pacientes ?? [], [data?.pacientes]);
-
   // Inicializar filtros: por defecto, desde el 1 de enero del año actual hasta hoy
   const [fechaInicio, setFechaInicio] = useState<Date | null>(
-    dayjs().startOf("year").toDate(),
+    dayjs().startOf("year").toDate()
   );
   const [fechaFin, setFechaFin] = useState<Date | null>(dayjs().toDate());
 
-  // -------------------------------------------------------------
-  // DATOS FILTRADOS EN MEMORIA (REACTIVOS)
-  // -------------------------------------------------------------
+  const fechaInicioParam = fechaInicio ? dayjs(fechaInicio).format("YYYY-MM-DD") : null;
+  const fechaFinParam = fechaFin ? dayjs(fechaFin).format("YYYY-MM-DD") : null;
 
-  const filtradasRecibidas = useMemo(() => {
-    return recibidas.filter((item) => {
-      if (!item.fecha) return false;
-      const fechaItem = dayjs(item.fecha);
-      if (fechaInicio && fechaItem.isBefore(dayjs(fechaInicio).startOf("day")))
-        return false;
-      if (fechaFin && fechaItem.isAfter(dayjs(fechaFin).endOf("day")))
-        return false;
-      return true;
-    });
-  }, [recibidas, fechaInicio, fechaFin]);
+  const { data: rawReport, isLoading: loading, refetch } = useQuery<ReportsSummaryRpcPayload>({
+    queryKey: ["reports_summary", fechaInicioParam, fechaFinParam],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_reports_summary", {
+        p_fecha_inicio: fechaInicioParam,
+        p_fecha_fin: fechaFinParam,
+      });
 
-  const filtradasEntregadas = useMemo(() => {
-    return entregadas.filter((item) => {
-      if (!item.fecha) return false;
-      const fechaItem = dayjs(item.fecha);
-      if (fechaInicio && fechaItem.isBefore(dayjs(fechaInicio).startOf("day")))
-        return false;
-      if (fechaFin && fechaItem.isAfter(dayjs(fechaFin).endOf("day")))
-        return false;
-      return true;
-    });
-  }, [entregadas, fechaInicio, fechaFin]);
-
-  // -------------------------------------------------------------
-  // PROCESAMIENTO: Resumen Ejecutivo KPIs
-  // -------------------------------------------------------------
+      if (error) throw error;
+      return (data ?? {}) as ReportsSummaryRpcPayload;
+    },
+  });
 
   const summary: ReportsSummary = useMemo(() => {
-    const totalIngresosUsd = filtradasRecibidas.reduce(
-      (sum, item) => sum + (Number(item.monto_equivalente_usd) || 0),
-      0,
-    );
+    const s = rawReport?.summary;
+    if (!s) return DEFAULT_SUMMARY;
 
-    const totalEgresosUsd = filtradasEntregadas.reduce(
-      (sum, item) => sum + (Number(item.monto_equivalente) || 0),
-      0,
-    );
-
-    const pacientesIds = new Set(
-      filtradasEntregadas
-        .map((item) => item.id_paciente)
-        .filter((id): id is string => !!id),
-    );
-
-    const ayudasTotalesEntregadas = filtradasEntregadas.reduce(
-      (sum, item) => sum + (Number(item.cantidad) || 0),
-      0,
-    );
-
+    const totalIngresosUsd = Number(s.total_ingresos_usd) || 0;
+    const totalEgresosUsd = Number(s.total_egresos_usd) || 0;
     return {
       totalIngresosUsd,
       totalEgresosUsd,
-      balanceNetoUsd: totalIngresosUsd - totalEgresosUsd,
-      pacientesUnicosBeneficiados: pacientesIds.size,
-      ayudasTotalesEntregadas,
+      balanceNetoUsd: Number(s.balance_neto_usd ?? totalIngresosUsd - totalEgresosUsd) || 0,
+      pacientesUnicosBeneficiados: Number(s.pacientes_unicos_beneficiados) || 0,
+      ayudasTotalesEntregadas: Number(s.ayudas_totales_entregadas) || 0,
     };
-  }, [filtradasRecibidas, filtradasEntregadas]);
-
-  // -------------------------------------------------------------
-  // PROCESAMIENTO: Evolución Financiera Histórica (Mensual)
-  // -------------------------------------------------------------
+  }, [rawReport]);
 
   const financialsChartData: ReportFinancialPoint[] = useMemo(() => {
-    const dataMap: Record<string, { ingresos: number; egresos: number }> = {};
+    return (rawReport?.financials_monthly ?? [])
+      .filter((item): item is { mes: string; ingresos?: number; egresos?: number } => Boolean(item.mes))
+      .map((item) => ({
+        periodo: formatMonthLabel(item.mes),
+        ingresos: Number(item.ingresos) || 0,
+        egresos: Number(item.egresos) || 0,
+      }));
+  }, [rawReport]);
 
-    filtradasRecibidas.forEach((item) => {
-      if (!item.fecha) return;
-      const mesStr = dayjs(item.fecha).format("YYYY-MM");
-      if (!dataMap[mesStr]) {
-        dataMap[mesStr] = { ingresos: 0, egresos: 0 };
-      }
-      dataMap[mesStr].ingresos += Number(item.monto_equivalente_usd) || 0;
-    });
-
-    filtradasEntregadas.forEach((item) => {
-      if (!item.fecha) return;
-      const mesStr = dayjs(item.fecha).format("YYYY-MM");
-      if (!dataMap[mesStr]) {
-        dataMap[mesStr] = { ingresos: 0, egresos: 0 };
-      }
-      dataMap[mesStr].egresos += Number(item.monto_equivalente) || 0;
-    });
-
-    return Object.keys(dataMap)
-      .sort()
-      .map((key) => {
-        const nombreMes = dayjs(`${key}-01`).format("MMM YY");
-        return {
-          periodo: nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1),
-          ingresos: Number(dataMap[key].ingresos.toFixed(2)),
-          egresos: Number(dataMap[key].egresos.toFixed(2)),
-        };
-      });
-  }, [filtradasRecibidas, filtradasEntregadas]);
-
-  // -------------------------------------------------------------
-  // PROCESAMIENTO: Egresos por Categoría de Ayudas
-  // -------------------------------------------------------------
+  const financialsByCategoryData: ReportMonthlyCategoryPoint[] = useMemo(() => {
+    return (rawReport?.financials_monthly_by_category ?? [])
+      .filter((item): item is { mes: string; categoria?: string | null; ingresos?: number; egresos?: number } =>
+        Boolean(item.mes)
+      )
+      .map((item) => ({
+        mes: item.mes,
+        categoria: item.categoria ?? null,
+        ingresos: Number(item.ingresos) || 0,
+        egresos: Number(item.egresos) || 0,
+      }));
+  }, [rawReport]);
 
   const categoriesChartData: ReportCategoryPoint[] = useMemo(() => {
-    const dataMap: Record<string, number> = {};
-
-    filtradasEntregadas.forEach((item) => {
-      const categoria = item.catalogo_ayudas?.categoria || "Sin categoría";
-      if (!dataMap[categoria]) {
-        dataMap[categoria] = 0;
-      }
-      dataMap[categoria] += Number(item.monto_equivalente) || 0;
-    });
-
-    return Object.keys(dataMap)
-      .map((key) => ({
-        name: key,
-        value: Number(dataMap[key].toFixed(2)),
-      }))
-      .sort((a, b) => b.value - a.value);
-  }, [filtradasEntregadas]);
-
-  // -------------------------------------------------------------
-  // PROCESAMIENTO: Top 5 Ayudas más Entregadas (Volumen)
-  // -------------------------------------------------------------
+    return (rawReport?.categories_distribution ?? []).map((item) => ({
+      name: item.name || "Sin categoría",
+      value: Number(item.value) || 0,
+    }));
+  }, [rawReport]);
 
   const topAidsChartData: ReportTopAidPoint[] = useMemo(() => {
-    const dataMap: Record<string, number> = {};
-
-    filtradasEntregadas.forEach((item) => {
-      const nombreArticulo =
-        item.catalogo_ayudas?.nombre_articulo || "Desconocido";
-      if (!dataMap[nombreArticulo]) {
-        dataMap[nombreArticulo] = 0;
-      }
-      dataMap[nombreArticulo] += Number(item.cantidad) || 0;
-    });
-
-    return Object.keys(dataMap)
-      .map((key) => ({
-        nombre: key,
-        cantidad: dataMap[key],
-      }))
-      .sort((a, b) => b.cantidad - a.cantidad)
-      .slice(0, 5);
-  }, [filtradasEntregadas]);
-
-  // -------------------------------------------------------------
-  // PROCESAMIENTO: Demografía de Pacientes (General / Activos)
-  // -------------------------------------------------------------
-
-  const activos = useMemo(
-    () => pacientes.filter((p) => p.estado === "Activo"),
-    [pacientes],
-  );
+    return (rawReport?.top_aids ?? []).map((item) => ({
+      nombre: item.nombre || "Desconocido",
+      cantidad: Number(item.cantidad) || 0,
+    }));
+  }, [rawReport]);
 
   const diagnosticsDemographics: ReportDemographicsPoint[] = useMemo(() => {
-    const dataMap: Record<string, number> = {};
-
-    activos.forEach((p) => {
-      const diag = p.diagnostico_nombre || "Sin diagnóstico";
-      if (!dataMap[diag]) {
-        dataMap[diag] = 0;
-      }
-      dataMap[diag]++;
-    });
-
-    return Object.keys(dataMap)
-      .map((key) => ({
-        label: key,
-        cantidad: dataMap[key],
-      }))
-      .sort((a, b) => b.cantidad - a.cantidad);
-  }, [activos]);
+    return (rawReport?.diagnostics_demographics ?? []).map((item) => ({
+      label: item.label || "Sin diagnóstico",
+      cantidad: Number(item.cantidad) || 0,
+    }));
+  }, [rawReport]);
 
   const sexDemographics: ReportDemographicsPoint[] = useMemo(() => {
-    const dataMap: Record<string, number> = {};
-
-    activos.forEach((p) => {
-      const sexo = p.sexo || "No especificado";
-      if (!dataMap[sexo]) {
-        dataMap[sexo] = 0;
-      }
-      dataMap[sexo]++;
-    });
-
-    return Object.keys(dataMap).map((key) => ({
-      label: key,
-      cantidad: dataMap[key],
+    return (rawReport?.sex_demographics ?? []).map((item) => ({
+      label: item.label || "No especificado",
+      cantidad: Number(item.cantidad) || 0,
     }));
-  }, [activos]);
+  }, [rawReport]);
 
   const ageDemographics: ReportDemographicsPoint[] = useMemo(() => {
-    const rangos = {
-      "0-2 años": 0,
-      "3-5 años": 0,
-      "6-12 años": 0,
-      "13-17 años": 0,
-      "18+ años": 0,
-    };
-
-    const hoy = dayjs();
-
-    activos.forEach((p) => {
-      if (!p.fecha_nacimiento) return;
-      const edad = hoy.diff(dayjs(p.fecha_nacimiento), "year");
-
-      if (edad <= 2) rangos["0-2 años"]++;
-      else if (edad <= 5) rangos["3-5 años"]++;
-      else if (edad <= 12) rangos["6-12 años"]++;
-      else if (edad <= 17) rangos["13-17 años"]++;
-      else rangos["18+ años"]++;
-    });
-
-    return Object.keys(rangos).map((key) => ({
-      label: key,
-      cantidad: rangos[key as keyof typeof rangos],
+    return (rawReport?.age_demographics ?? []).map((item) => ({
+      label: item.label || "",
+      cantidad: Number(item.cantidad) || 0,
     }));
-  }, [activos]);
+  }, [rawReport]);
+
+  const pacientesTotales = Number(rawReport?.pacientes_totales) || 0;
 
   return {
-    loading: isLoading,
+    loading,
     fechaInicio,
     fechaFin,
     setFechaInicio,
     setFechaFin,
     summary,
     financialsChartData,
+    financialsByCategoryData,
     categoriesChartData,
     topAidsChartData,
     diagnosticsDemographics,
     sexDemographics,
     ageDemographics,
-    pacientesTotales: activos.length,
-    filtradasRecibidas,
-    filtradasEntregadas,
+    pacientesTotales,
     refetch,
   };
 }
