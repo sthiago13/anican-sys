@@ -1,11 +1,13 @@
 import React from "react";
-import { DatePickerInput } from "@mantine/dates";
+import { DatePickerInput, type DatesRangeValue } from "@mantine/dates";
 import { IconCalendar } from "@tabler/icons-react";
+import { normalizeDateInput } from "../../../utils/date";
+import { type DateRangeValue } from "./types";
 
 export interface DatePickerRangeProps {
   label: string;
-  value: [Date | null, Date | null];
-  onChange: (value: [Date | null, Date | null]) => void;
+  value: DateRangeValue;
+  onChange: (value: DateRangeValue) => void;
   icon?: React.ReactNode;
   placeholder?: string;
 }
@@ -17,14 +19,18 @@ export const DatePickerRange: React.FC<DatePickerRangeProps> = ({
   icon = <IconCalendar size={16} stroke={1.5} />,
   placeholder = "Rango de fecha",
 }) => {
+  const handleChange = (val: DatesRangeValue) => {
+    const start = normalizeDateInput(val[0] ?? null);
+    const end = normalizeDateInput(val[1] ?? null);
+    onChange([start, end]);
+  };
 
   return (
     <DatePickerInput
       type="range"
-      value={value as any}
-      onChange={(val: any) => onChange(val)}
+      value={value}
+      onChange={handleChange}
       leftSection={icon}
-      
       clearable
       placeholder={placeholder}
       aria-label={label}

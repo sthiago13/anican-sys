@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from "react";
 import {
   Card,
   Paper,
@@ -13,28 +13,32 @@ import {
   FileButton,
   Avatar,
   Badge,
-} from '@mantine/core';
+} from "@mantine/core";
 import {
   IconBuilding,
   IconUpload,
   IconCheck,
   IconAlertCircle,
   IconPhoto,
-} from '@tabler/icons-react';
-import { Button } from '../../../components/UI/Button';
-import { useBranding } from '../hooks/useBranding';
-import { usePermissions } from '../../auth/hooks/usePermissions';
+} from "@tabler/icons-react";
+import { Button } from "../../../components/UI/Button";
+import { getErrorMessage } from "../../../utils/error";
+import { type BrandingData, useBranding } from "../hooks/useBranding";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 
 export const BrandingSettings: React.FC = () => {
   const { branding, loading, updateBranding, uploadImage } = useBranding();
   const { canManageBranding: esAdministrador } = usePermissions();
 
-  const [nombreFundacion, setNombreFundacion] = useState('');
-  const [rif, setRif] = useState('');
-  const [correo, setCorreo] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [telefono2, setTelefono2] = useState('');
-  const [direccion, setDireccion] = useState('');
+  const [draft, setDraft] = useState<Partial<BrandingData> | null>(null);
+
+  const nombreFundacion =
+    draft?.nombre_fundacion ?? branding.nombre_fundacion ?? "";
+  const rif = draft?.rif ?? branding.rif ?? "";
+  const correo = draft?.correo ?? branding.correo ?? "";
+  const telefono = draft?.telefono ?? branding.telefono ?? "";
+  const telefono2 = draft?.telefono_2 ?? branding.telefono_2 ?? "";
+  const direccion = draft?.direccion ?? branding.direccion ?? "";
 
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -42,16 +46,12 @@ export const BrandingSettings: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (branding) {
-      setNombreFundacion(branding.nombre_fundacion || '');
-      setRif(branding.rif || '');
-      setCorreo(branding.correo || '');
-      setTelefono(branding.telefono || '');
-      setTelefono2(branding.telefono_2 || '');
-      setDireccion(branding.direccion || '');
-    }
-  }, [branding]);
+  const updateField = (
+    field: keyof BrandingData,
+    value: string,
+  ) => {
+    setDraft((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,30 +70,40 @@ export const BrandingSettings: React.FC = () => {
         telefono_2: telefono2.trim(),
         direccion: direccion.trim(),
       });
-      setSuccessMsg('Información institucional de la fundación actualizada con éxito.');
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Error al guardar los datos institucionales.');
+      setDraft(null);
+      setSuccessMsg(
+        "Información institucional de la fundación actualizada con éxito.",
+      );
+    } catch (err: unknown) {
+      setErrorMsg(
+        getErrorMessage(err, "Error al guardar los datos institucionales."),
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  const validateFile = (file: File, type: 'logo' | 'favicon') => {
+  const validateFile = (file: File, type: "logo" | "favicon") => {
     const maxBytes = 3 * 1024 * 1024; // 3 MB
     if (file.size > maxBytes) {
-      throw new Error('El archivo excede el tamaño máximo permitido de 3 MB.');
+      throw new Error("El archivo excede el tamaño máximo permitido de 3 MB.");
     }
 
     const allowedTypes =
-      type === 'logo'
-        ? ['image/png', 'image/svg+xml', 'image/webp', 'image/jpeg']
-        : ['image/png', 'image/x-icon', 'image/vnd.microsoft.icon', 'image/svg+xml'];
+      type === "logo"
+        ? ["image/png", "image/svg+xml", "image/webp", "image/jpeg"]
+        : [
+            "image/png",
+            "image/x-icon",
+            "image/vnd.microsoft.icon",
+            "image/svg+xml",
+          ];
 
     if (!allowedTypes.includes(file.type)) {
       throw new Error(
-        type === 'logo'
-          ? 'Formato no válido. Se recomienda subir imágenes en formato PNG o SVG con fondo transparente.'
-          : 'Formato no válido para favicon. Utilice PNG, ICO o SVG.'
+        type === "logo"
+          ? "Formato no válido. Se recomienda subir imágenes en formato PNG o SVG con fondo transparente."
+          : "Formato no válido para favicon. Utilice PNG, ICO o SVG.",
       );
     }
   };
@@ -105,11 +115,11 @@ export const BrandingSettings: React.FC = () => {
     setErrorMsg(null);
 
     try {
-      validateFile(file, 'logo');
-      await uploadImage(file, 'logo');
-      setSuccessMsg('Logotipo institucional actualizado exitosamente.');
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Error al subir el logotipo.');
+      validateFile(file, "logo");
+      await uploadImage(file, "logo");
+      setSuccessMsg("Logotipo institucional actualizado exitosamente.");
+    } catch (err: unknown) {
+      setErrorMsg(getErrorMessage(err, "Error al subir el logotipo."));
     } finally {
       setUploadingLogo(false);
     }
@@ -122,11 +132,11 @@ export const BrandingSettings: React.FC = () => {
     setErrorMsg(null);
 
     try {
-      validateFile(file, 'favicon');
-      await uploadImage(file, 'favicon');
-      setSuccessMsg('Favicon de la aplicación actualizado exitosamente.');
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Error al subir el favicon.');
+      validateFile(file, "favicon");
+      await uploadImage(file, "favicon");
+      setSuccessMsg("Favicon de la aplicación actualizado exitosamente.");
+    } catch (err: unknown) {
+      setErrorMsg(getErrorMessage(err, "Error al subir el favicon."));
     } finally {
       setUploadingFavicon(false);
     }
@@ -137,7 +147,10 @@ export const BrandingSettings: React.FC = () => {
       <Stack gap="md">
         <Group justify="space-between" align="center">
           <Group gap="xs">
-            <IconBuilding size={22} style={{ color: 'var(--anican-naranja)' }} />
+            <IconBuilding
+              size={22}
+              style={{ color: "var(--anican-naranja)" }}
+            />
             <Title order={4} c="var(--anican-azul-oscuro)">
               Identidad Institucional (Branding)
             </Title>
@@ -150,7 +163,9 @@ export const BrandingSettings: React.FC = () => {
         </Group>
 
         <Text size="sm" c="dimmed">
-          Administra el nombre de la fundación, datos de contacto, RIF y logotipos oficiales que se muestran en el panel, Login y membretes de reportes.
+          Administra el nombre de la fundación, datos de contacto, RIF y
+          logotipos oficiales que se muestran en el panel, Login y membretes de
+          reportes.
         </Text>
 
         <Divider color="var(--anican-border)" />
@@ -193,12 +208,12 @@ export const BrandingSettings: React.FC = () => {
                   width: 140,
                   height: 90,
                   borderRadius: 10,
-                  border: '1px dashed var(--anican-border)',
-                  backgroundColor: 'var(--anican-bg)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
+                  border: "1px dashed var(--anican-border)",
+                  backgroundColor: "var(--anican-bg)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
                   padding: 8,
                 }}
               >
@@ -206,11 +221,18 @@ export const BrandingSettings: React.FC = () => {
                   <img
                     src={branding.logo_url}
                     alt="Logo Fundación"
-                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                    style={{
+                      maxWidth: "100%",
+                      maxHeight: "100%",
+                      objectFit: "contain",
+                    }}
                   />
                 ) : (
                   <Stack gap={2} align="center">
-                    <IconPhoto size={28} style={{ color: 'var(--anican-text-muted)' }} />
+                    <IconPhoto
+                      size={28}
+                      style={{ color: "var(--anican-text-muted)" }}
+                    />
                     <Text size="xs" c="dimmed">
                       Sin logotipo
                     </Text>
@@ -220,7 +242,10 @@ export const BrandingSettings: React.FC = () => {
 
               {esAdministrador && (
                 <>
-                  <FileButton onChange={handleLogoUpload} accept="image/png,image/svg+xml,image/webp,image/jpeg">
+                  <FileButton
+                    onChange={handleLogoUpload}
+                    accept="image/png,image/svg+xml,image/webp,image/jpeg"
+                  >
                     {(props) => (
                       <Button
                         {...props}
@@ -233,7 +258,7 @@ export const BrandingSettings: React.FC = () => {
                       </Button>
                     )}
                   </FileButton>
-                  <Text size="xs" c="dimmed" style={{ textAlign: 'center' }}>
+                  <Text size="xs" c="dimmed" style={{ textAlign: "center" }}>
                     Recomendado: PNG o SVG con fondo transparente (Máx. 3MB)
                   </Text>
                 </>
@@ -253,12 +278,12 @@ export const BrandingSettings: React.FC = () => {
                   width: 70,
                   height: 70,
                   borderRadius: 10,
-                  border: '1px dashed var(--anican-border)',
-                  backgroundColor: 'var(--anican-bg)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
+                  border: "1px dashed var(--anican-border)",
+                  backgroundColor: "var(--anican-bg)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
                   padding: 6,
                 }}
               >
@@ -266,7 +291,11 @@ export const BrandingSettings: React.FC = () => {
                   <img
                     src={branding.favicon_url}
                     alt="Favicon"
-                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                    style={{
+                      maxWidth: "100%",
+                      maxHeight: "100%",
+                      objectFit: "contain",
+                    }}
                   />
                 ) : (
                   <Avatar radius="md" size="md" color="orange">
@@ -277,7 +306,10 @@ export const BrandingSettings: React.FC = () => {
 
               {esAdministrador && (
                 <>
-                  <FileButton onChange={handleFaviconUpload} accept="image/png,image/x-icon,image/svg+xml">
+                  <FileButton
+                    onChange={handleFaviconUpload}
+                    accept="image/png,image/x-icon,image/svg+xml"
+                  >
                     {(props) => (
                       <Button
                         {...props}
@@ -290,7 +322,7 @@ export const BrandingSettings: React.FC = () => {
                       </Button>
                     )}
                   </FileButton>
-                  <Text size="xs" c="dimmed" style={{ textAlign: 'center' }}>
+                  <Text size="xs" c="dimmed" style={{ textAlign: "center" }}>
                     Formato: PNG, ICO o SVG (Máx. 3MB)
                   </Text>
                 </>
@@ -311,9 +343,13 @@ export const BrandingSettings: React.FC = () => {
                 required
                 disabled={!esAdministrador || loading || saving}
                 value={nombreFundacion}
-                onChange={(e) => setNombreFundacion(e.target.value)}
+                onChange={(e) => updateField("nombre_fundacion", e.target.value)}
                 styles={{
-                  label: { fontWeight: 600, color: 'var(--anican-azul-oscuro)', marginBottom: 4 },
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
                   input: { borderRadius: 8 },
                 }}
               />
@@ -323,9 +359,13 @@ export const BrandingSettings: React.FC = () => {
                 placeholder="Ej. J-12345678-9"
                 disabled={!esAdministrador || loading || saving}
                 value={rif}
-                onChange={(e) => setRif(e.target.value)}
+                onChange={(e) => updateField("rif", e.target.value)}
                 styles={{
-                  label: { fontWeight: 600, color: 'var(--anican-azul-oscuro)', marginBottom: 4 },
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
                   input: { borderRadius: 8 },
                 }}
               />
@@ -337,9 +377,13 @@ export const BrandingSettings: React.FC = () => {
               type="email"
               disabled={!esAdministrador || loading || saving}
               value={correo}
-              onChange={(e) => setCorreo(e.target.value)}
+              onChange={(e) => updateField("correo", e.target.value)}
               styles={{
-                label: { fontWeight: 600, color: 'var(--anican-azul-oscuro)', marginBottom: 4 },
+                label: {
+                  fontWeight: 600,
+                  color: "var(--anican-azul-oscuro)",
+                  marginBottom: 4,
+                },
                 input: { borderRadius: 8 },
               }}
             />
@@ -350,9 +394,13 @@ export const BrandingSettings: React.FC = () => {
                 placeholder="Ej. +58 414-1234567"
                 disabled={!esAdministrador || loading || saving}
                 value={telefono}
-                onChange={(e) => setTelefono(e.target.value)}
+                onChange={(e) => updateField("telefono", e.target.value)}
                 styles={{
-                  label: { fontWeight: 600, color: 'var(--anican-azul-oscuro)', marginBottom: 4 },
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
                   input: { borderRadius: 8 },
                 }}
               />
@@ -362,9 +410,13 @@ export const BrandingSettings: React.FC = () => {
                 placeholder="Ej. +58 412-7654321"
                 disabled={!esAdministrador || loading || saving}
                 value={telefono2}
-                onChange={(e) => setTelefono2(e.target.value)}
+                onChange={(e) => updateField("telefono_2", e.target.value)}
                 styles={{
-                  label: { fontWeight: 600, color: 'var(--anican-azul-oscuro)', marginBottom: 4 },
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
                   input: { borderRadius: 8 },
                 }}
               />
@@ -376,9 +428,13 @@ export const BrandingSettings: React.FC = () => {
               rows={2}
               disabled={!esAdministrador || loading || saving}
               value={direccion}
-              onChange={(e) => setDireccion(e.target.value)}
+              onChange={(e) => updateField("direccion", e.target.value)}
               styles={{
-                label: { fontWeight: 600, color: 'var(--anican-azul-oscuro)', marginBottom: 4 },
+                label: {
+                  fontWeight: 600,
+                  color: "var(--anican-azul-oscuro)",
+                  marginBottom: 4,
+                },
                 input: { borderRadius: 8 },
               }}
             />

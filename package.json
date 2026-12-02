@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "vitest run",
     "test:rls": "node scripts/test-rls-jwt.mjs",
     "preview": "vite preview",
     "seed:data": "node --env-file=.env.local scripts/seed-data.js"
@@ -39,6 +40,7 @@
     "supabase": "^2.108.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
-    "vite": "^8.0.12"
+    "vite": "^8.0.12",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "../../../config/supabase";
 import { type Perfil } from "../../auth/hooks/useAuth";
@@ -25,45 +25,84 @@ async function mensajeDeErrorFuncion(error: unknown): Promise<string> {
 }
 
 export function useUsers() {
-  const [usuarios, setUsuarios] = useState<Perfil[]>([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
 
-  const fetchUsuarios = async () => {
-    setLoading(true);
-    try {
+  const {
+    data: usuarios = [],
+    isLoading,
+    refetch,
+  } = useQuery({
+    queryKey: ["usuarios"],
+    queryFn: async () => {
       const { data, error } = await supabase
         .from("perfiles")
         .select("*")
         .order("nombres", { ascending: true });
 
       if (error) throw error;
-      setUsuarios((data || []) as Perfil[]);
-    } catch (err) {
-      console.error("Error al cargar usuarios:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      return (data || []) as Perfil[];
+    },
+  });
 
-  useEffect(() => {
-    void fetchUsuarios();
-  }, []);
-
-  const handleUpdateRole = async (userId: string, nuevoRol: string) => {
-    setLoading(true);
-    try {
+  const updateRoleMutation = useMutation({
+    mutationFn: async ({
+      userId,
+      nuevoRol,
+    }: {
+      userId: string;
+      nuevoRol: string;
+    }) => {
       const { error } = await supabase
         .from("perfiles")
         .update({ rol: nuevoRol })
         .eq("id", userId);
 
       if (error) throw error;
-      await fetchUsuarios();
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["usuarios"] });
+    },
+  });
+
+  const createUserMutation = useMutation({
+    mutationFn: async ({
+      nombres,
+      email,
+      password,
+      rol,
+    }: {
+      nombres: string;
+      email: string;
+      password: string;
+      rol: "Administrador" | "Voluntario";
+    }) => {
+      // La Edge Function verifica que el solicitante sea Administrador y crea la cuenta
+      // de Auth y su perfil de forma atómica (el registro público está deshabilitado).
+      const { error } = await supabase.functions.invoke<CrearUsuarioResponse>(
+        "crear-usuario",
+        {
+          body: {
+            nombres: nombres.trim(),
+            email: email.trim(),
+            password,
+            rol,
+          },
+        }
+      );
+
+      if (error) throw new Error(await mensajeDeErrorFuncion(error));
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["usuarios"] });
+    },
+  });
+
+  const handleUpdateRole = async (userId: string, nuevoRol: string) => {
+    try {
+      await updateRoleMutation.mutateAsync({ userId, nuevoRol });
     } catch (err) {
       console.error("Error al actualizar rol de usuario:", err);
       throw err;
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -73,34 +112,21 @@ export function useUsers() {
     password: string,
     rol: "Administrador" | "Voluntario"
   ) => {
-    setLoading(true);
     try {
-      // La Edge Function verifica que el solicitante sea Administrador y crea la cuenta
-      // de Auth y su perfil de forma atómica (el registro público está deshabilitado).
-      const { error } = await supabase.functions.invoke<CrearUsuarioResponse>("crear-usuario", {
-        body: {
-          nombres: nombres.trim(),
-          email: email.trim(),
-          password,
-          rol,
-        },
-      });
-
-      if (error) throw new Error(await mensajeDeErrorFuncion(error));
-
-      await fetchUsuarios();
+      await createUserMutation.mutateAsync({ nombres, email, password, rol });
     } catch (err) {
       console.error("Error al crear usuario:", err);
       throw err;
-    } finally {
-      setLoading(false);
     }
   };
 
   return {
     usuarios,
-    loading,
-    fetchUsuarios,
+    loading:
+      isLoading ||
+      updateRoleMutation.isPending ||
+      createUserMutation.isPending,
+    fetchUsuarios: refetch,
     handleUpdateRole,
     handleCreateUser,
   };

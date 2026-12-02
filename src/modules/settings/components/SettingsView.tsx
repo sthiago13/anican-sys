@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Stack,
   Title,
@@ -17,6 +17,7 @@ import { Button } from "../../../components/UI/Button";
 import { useRates } from "../../donations/hooks/useRates";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { formatDate, formatLocalDate } from "../../../utils/date";
+import { getErrorMessage } from "../../../utils/error";
 import { BrandingSettings } from "./BrandingSettings";
 
 export function SettingsView() {
@@ -24,9 +25,12 @@ export function SettingsView() {
   const { canManageRates: esAdministrador } = usePermissions();
   const { rates, loading: loadingRates, updateTodayRates } = useRates();
 
-  const [tasaVes, setTasaVes] = useState<number | string>("");
-  const [tasaCop, setTasaCop] = useState<number | string>("");
-  
+  const [draftVes, setDraftVes] = useState<number | string | null>(null);
+  const [draftCop, setDraftCop] = useState<number | string | null>(null);
+
+  const tasaVes = draftVes ?? rates?.tasa_ves ?? "";
+  const tasaCop = draftCop ?? rates?.tasa_cop ?? "";
+
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -34,17 +38,10 @@ export function SettingsView() {
   const hoyStr = formatLocalDate(new Date());
   const isHistoricalRate = Boolean(rates?.id && rates.fecha !== hoyStr);
 
-  useEffect(() => {
-    if (rates) {
-      setTasaVes(rates.tasa_ves);
-      setTasaCop(rates.tasa_cop);
-    }
-  }, [rates]);
-
   const handleSaveRates = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!esAdministrador) return;
-    
+
     const numVes = Number(tasaVes);
     const numCop = Number(tasaCop);
 
@@ -59,10 +56,16 @@ export function SettingsView() {
     setSuccessMsg(null);
     try {
       await updateTodayRates(numVes, numCop);
-      setSuccessMsg("Tasas de cambio actualizadas con éxito para el día de hoy.");
-    } catch (err: any) {
+      setDraftVes(null);
+      setDraftCop(null);
+      setSuccessMsg(
+        "Tasas de cambio actualizadas con éxito para el día de hoy.",
+      );
+    } catch (err: unknown) {
       console.error(err);
-      setErrorMsg(err.message || "Error al actualizar las tasas de cambio.");
+      setErrorMsg(
+        getErrorMessage(err, "Error al actualizar las tasas de cambio."),
+      );
     } finally {
       setSaving(false);
     }
@@ -129,7 +132,8 @@ export function SettingsView() {
             </Title>
           </Group>
           <Text size="sm" c="dimmed">
-            Las tasas se sincronizan automáticamente cada día desde la base de datos.
+            Las tasas se sincronizan automáticamente cada día desde la base de
+            datos.
             {isHistoricalRate && rates?.fecha
               ? ` Mostrando última tasa registrada (${formatDate(rates.fecha)}).`
               : ""}
@@ -140,13 +144,25 @@ export function SettingsView() {
           <Divider />
 
           {successMsg && (
-            <Alert icon={<IconCheck size={16} />} color="green" variant="light" withCloseButton onClose={() => setSuccessMsg(null)}>
+            <Alert
+              icon={<IconCheck size={16} />}
+              color="green"
+              variant="light"
+              withCloseButton
+              onClose={() => setSuccessMsg(null)}
+            >
               {successMsg}
             </Alert>
           )}
 
           {errorMsg && (
-            <Alert icon={<IconAlertCircle size={16} />} color="red" variant="light" withCloseButton onClose={() => setErrorMsg(null)}>
+            <Alert
+              icon={<IconAlertCircle size={16} />}
+              color="red"
+              variant="light"
+              withCloseButton
+              onClose={() => setErrorMsg(null)}
+            >
               {errorMsg}
             </Alert>
           )}
@@ -162,7 +178,7 @@ export function SettingsView() {
                   decimalScale={4}
                   disabled={!esAdministrador || loadingRates || saving}
                   value={tasaVes}
-                  onChange={(value) => setTasaVes(value)}
+                  onChange={(value) => setDraftVes(value)}
                   styles={{
                     label: {
                       fontWeight: 600,
@@ -181,7 +197,7 @@ export function SettingsView() {
                   decimalScale={4}
                   disabled={!esAdministrador || loadingRates || saving}
                   value={tasaCop}
-                  onChange={(value) => setTasaCop(value)}
+                  onChange={(value) => setDraftCop(value)}
                   styles={{
                     label: {
                       fontWeight: 600,
@@ -207,4 +223,3 @@ export function SettingsView() {
     </Stack>
   );
 }
-

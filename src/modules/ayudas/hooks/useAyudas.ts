@@ -1,75 +1,67 @@
-import { useState, useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../config/supabase";
 import { type Ayuda } from "../types";
 
 export function useAyudas() {
-  const [ayudas, setAyudas] = useState<Ayuda[]>([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
 
-  const fetchAyudas = async () => {
-    setLoading(true);
-    try {
+  const {
+    data: ayudas = [],
+    isLoading,
+    refetch,
+  } = useQuery({
+    queryKey: ["catalogo_ayudas", "list"],
+    queryFn: async () => {
       const { data, error } = await supabase
         .from("catalogo_ayudas")
         .select("*")
         .order("nombre_articulo", { ascending: true });
 
       if (error) throw error;
-      setAyudas(data || []);
-    } catch (err) {
-      console.error("Error al cargar el catálogo de ayudas:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      return (data || []) as Ayuda[];
+    },
+  });
 
-  useEffect(() => {
-    void fetchAyudas();
-  }, []);
-
-  const handleSaveAyuda = async (
-    id: string | null,
-    nombreArticulo: string,
-    categoria: string
-  ) => {
-    setLoading(true);
-    try {
+  const saveMutation = useMutation({
+    mutationFn: async ({
+      id,
+      nombreArticulo,
+      categoria,
+    }: {
+      id: string | null;
+      nombreArticulo: string;
+      categoria: string;
+    }) => {
       if (id) {
-        // Actualizar
         const { error } = await supabase
           .from("catalogo_ayudas")
           .update({
             nombre_articulo: nombreArticulo.trim(),
-            categoria: categoria,
+            categoria,
           })
           .eq("id", id);
 
         if (error) throw error;
       } else {
-        // Crear nuevo
         const { error } = await supabase
           .from("catalogo_ayudas")
           .insert([
             {
               nombre_articulo: nombreArticulo.trim(),
-              categoria: categoria,
+              categoria,
             },
           ]);
 
         if (error) throw error;
       }
-      await fetchAyudas();
-    } catch (err) {
-      console.error("Error al guardar el artículo de ayuda:", err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["catalogo_ayudas"] });
+    },
+  });
 
-  const handleDeleteAyuda = async (id: string) => {
-    setLoading(true);
-    try {
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
       const { data, error } = await supabase
         .from("catalogo_ayudas")
         .delete()
@@ -83,19 +75,38 @@ export function useAyudas() {
           { code: "42501" }
         );
       }
-      await fetchAyudas();
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["catalogo_ayudas"] });
+    },
+  });
+
+  const handleSaveAyuda = async (
+    id: string | null,
+    nombreArticulo: string,
+    categoria: string
+  ) => {
+    try {
+      await saveMutation.mutateAsync({ id, nombreArticulo, categoria });
+    } catch (err) {
+      console.error("Error al guardar el artículo de ayuda:", err);
+      throw err;
+    }
+  };
+
+  const handleDeleteAyuda = async (id: string) => {
+    try {
+      await deleteMutation.mutateAsync(id);
     } catch (err) {
       console.error("Error al eliminar el artículo de ayuda:", err);
       throw err;
-    } finally {
-      setLoading(false);
     }
   };
 
   return {
     ayudas,
-    loading,
-    fetchAyudas,
+    loading: isLoading || saveMutation.isPending || deleteMutation.isPending,
+    fetchAyudas: refetch,
     handleSaveAyuda,
     handleDeleteAyuda,
   };

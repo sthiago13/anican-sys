@@ -69,7 +69,7 @@ export const Login: React.FC = () => {
       }
 
       navigate("/");
-    } catch (err) {
+    } catch {
       setError("Ocurrió un error inesperado al conectar con el servidor.");
     } finally {
       setLoading(false);
@@ -255,7 +255,7 @@ export const Login: React.FC = () => {
             justifyContent: "center",
             padding: 40,
             minHeight: 280,
-            color: "#ffffff",
+            color: "var(--anican-text-on-brand)",
           }}
         >
           <Stack
@@ -297,7 +297,7 @@ export const Login: React.FC = () => {
                   fontWeight: 900,
                   fontSize: 34,
                   letterSpacing: -1,
-                  color: "#ffffff",
+                  color: "var(--anican-text-on-brand)",
                 }}
               >
                 {branding.nombre_fundacion || "Fundación Anican"}

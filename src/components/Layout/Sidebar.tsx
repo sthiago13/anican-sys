@@ -21,7 +21,7 @@ import { useAuth } from '../../modules/auth/hooks/useAuth';
 import { usePermissions } from '../../modules/auth/hooks/usePermissions';
 import { useBranding } from '../../modules/settings/hooks/useBranding';
 
-const RibbonIcon = ({ size = 22, color = '#ffffff' }: { size?: number; color?: string }) => (
+const RibbonIcon = ({ size = 22, color = 'var(--anican-text-on-brand)' }: { size?: number; color?: string }) => (
   <svg
     viewBox="0 0 24 24"
     width={size}
@@ -125,7 +125,7 @@ export const Sidebar: React.FC = () => {
                 flexShrink: 0,
               }}
             >
-              <RibbonIcon size={22} color="#ffffff" />
+              <RibbonIcon size={22} color="var(--anican-text-on-brand)" />
             </Box>
           )}
           <div style={{ overflow: 'hidden' }}>

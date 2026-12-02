@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Modal,
   TextInput,
@@ -19,6 +20,7 @@ import { IconAlertCircle } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { supabase } from "../../../config/supabase";
 import { normalizeDateInput, formatLocalDate } from "../../../utils/date";
+import { getErrorMessage } from "../../../utils/error";
 import { COP_FALLBACK, useRates, VES_FALLBACK } from "../hooks/useRates";
 
 interface RecibidaModalProps {
@@ -33,7 +35,7 @@ interface RecibidaModalProps {
     montoOriginal: number | null,
     tasaCambio: number | null,
     montoEquivalenteUsd: number | null,
-    idAyuda: string
+    idAyuda: string,
   ) => Promise<void>;
 }
 
@@ -43,13 +45,12 @@ interface AyudaSelectOption {
   categoria: string;
 }
 
-export function RecibidaModal({
-  opened,
+function RecibidaForm({
   onClose,
   onSave,
-}: RecibidaModalProps) {
-  const { rates, fetchTodayRates } = useRates();
-  const [fecha, setFecha] = useState<Date | null>(new Date());
+}: Omit<RecibidaModalProps, "opened">) {
+  const { rates } = useRates();
+  const [fecha, setFecha] = useState<Date | null>(() => new Date());
   const [entidadDonante, setEntidadDonante] = useState("");
   const [montoOCantidad, setMontoOCantidad] = useState("");
   const [observaciones, setObservaciones] = useState("");
@@ -58,67 +59,42 @@ export function RecibidaModal({
 
   // Catálogo de Ayudas
   const [idAyuda, setIdAyuda] = useState<string | null>(null);
-  const [catalogoAyudas, setCatalogoAyudas] = useState<AyudaSelectOption[]>([]);
 
   // Valoración Financiera
   const [esMonetario, setEsMonetario] = useState(true);
   const [moneda, setMoneda] = useState<string | null>("USD");
   const [montoOriginal, setMontoOriginal] = useState<number | string>("");
-  const [tasaCambio, setTasaCambio] = useState<number | string>(1);
 
-  useEffect(() => {
-    if (opened) {
-      setFecha(new Date());
-      setEntidadDonante("");
-      setMontoOCantidad("");
-      setObservaciones("");
-      setEsMonetario(true);
-      setMoneda("USD");
-      setMontoOriginal("");
-      setTasaCambio(1);
-      setIdAyuda(null);
-      setError(null);
+  const { data: catalogoAyudas = [] } = useQuery({
+    queryKey: ["catalogo_ayudas"],
+    queryFn: async () => {
+      const { data, error: fetchErr } = await supabase
+        .from("catalogo_ayudas")
+        .select("id, nombre_articulo, categoria")
+        .order("nombre_articulo", { ascending: true });
+      if (fetchErr) throw fetchErr;
+      return (data || []) as AyudaSelectOption[];
+    },
+    staleTime: 1000 * 60 * 10,
+  });
 
-      // Cargar Catálogo de Ayudas al abrir
-      const loadRelations = async () => {
-        try {
-          const { data } = await supabase
-            .from("catalogo_ayudas")
-            .select("id, nombre_articulo, categoria")
-            .order("nombre_articulo", { ascending: true });
-          setCatalogoAyudas(data || []);
-        } catch (err) {
-          console.error("Error al cargar ayudas en modal de ingresos:", err);
-        }
-      };
+  // Tasa derivada directamente de la moneda seleccionada y las tasas del día
+  const tasaCambio =
+    moneda === "VES"
+      ? rates?.tasa_ves || VES_FALLBACK
+      : moneda === "COP"
+        ? rates?.tasa_cop || COP_FALLBACK
+        : 1;
 
-      void loadRelations();
-      void fetchTodayRates();
-    }
-  }, [opened]);
-
-  useEffect(() => {
-    if (moneda === "USD") {
-      setTasaCambio(1);
-    } else if (moneda === "VES") {
-      setTasaCambio(rates?.tasa_ves || VES_FALLBACK);
-    } else if (moneda === "COP") {
-      setTasaCambio(rates?.tasa_cop || COP_FALLBACK);
-    }
-  }, [moneda, rates]);
-
-  useEffect(() => {
-    if (idAyuda) {
-      const selected = catalogoAyudas.find((a) => a.id === idAyuda);
+  const handleAyudaChange = (value: string | null) => {
+    setIdAyuda(value);
+    if (value) {
+      const selected = catalogoAyudas.find((a) => a.id === value);
       if (selected) {
-        if (selected.categoria === "Económico") {
-          setEsMonetario(true);
-        } else {
-          setEsMonetario(false);
-        }
+        setEsMonetario(selected.categoria === "Económico");
       }
     }
-  }, [idAyuda, catalogoAyudas]);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,7 +140,6 @@ export function RecibidaModal({
     setLoading(true);
     setError(null);
     try {
-      // Normalizar fecha local para evitar desfases de huso horario
       const normalizedDate = normalizeDateInput(fecha);
       if (!normalizedDate) {
         setError("La fecha ingresada no es válida");
@@ -177,16 +152,21 @@ export function RecibidaModal({
         entidadDonante,
         montoOCantidad.trim(),
         observaciones,
-        esMonetario ? (moneda || "USD") : "USD",
+        esMonetario ? moneda || "USD" : "USD",
         finalMontoOriginal,
         finalTasaCambio,
         finalMontoEquivalenteUsd,
-        idAyuda
+        idAyuda,
       );
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setError(err.message || "Error al registrar la donación. Intenta de nuevo.");
+      setError(
+        getErrorMessage(
+          err,
+          "Error al registrar la donación. Intenta de nuevo.",
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -197,11 +177,263 @@ export function RecibidaModal({
     label: `[${a.categoria}] ${a.nombre_articulo}`,
   }));
 
-  // Calcular equivalencia en USD para previsualización en vivo
   const numOrig = Number(montoOriginal) || 0;
-  const numTasa = Number(tasaCambio) || 1;
-  const equivalenciaUsdCalculada = numOrig / numTasa;
+  const equivalenciaUsdCalculada = numOrig / tasaCambio;
 
+  return (
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md">
+        {error && (
+          <Alert
+            icon={<IconAlertCircle size={16} />}
+            color="red"
+            variant="light"
+          >
+            {error}
+          </Alert>
+        )}
+
+        <Grid>
+          {/* Columna Izquierda: Información General */}
+          <Grid.Col span={{ base: 12, md: 6 }}>
+            <Stack gap="sm">
+              <Text fw={700} size="sm" c="teal">
+                1. Datos de la Donación
+              </Text>
+
+              <DateInput
+                label="Fecha del Ingreso"
+                placeholder="Seleccionar fecha"
+                required
+                value={fecha}
+                onChange={(val) => setFecha(normalizeDateInput(val))}
+                maxDate={new Date()}
+                valueFormat="DD/MM/YYYY"
+                styles={{
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
+                  input: { borderRadius: 8 },
+                }}
+              />
+
+              <TextInput
+                label="Entidad Donante / Benefactor"
+                placeholder="Ej. Farmatodo, Chevron, Particular Anónimo"
+                required
+                value={entidadDonante}
+                onChange={(e) => setEntidadDonante(e.target.value)}
+                styles={{
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
+                  input: { borderRadius: 8 },
+                }}
+              />
+
+              <Select
+                label="Artículo / Donativo del Catálogo"
+                placeholder="Seleccionar artículo"
+                required
+                searchable
+                data={ayudaOptions}
+                value={idAyuda}
+                onChange={handleAyudaChange}
+                styles={{
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
+                  input: { borderRadius: 8 },
+                }}
+              />
+
+              <TextInput
+                label="Detalle / Descripción de la Donación"
+                placeholder="Ej. 10 cajas de Ensure, 5 botes de Medicamento"
+                required
+                value={montoOCantidad}
+                onChange={(e) => setMontoOCantidad(e.target.value)}
+                styles={{
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
+                  input: { borderRadius: 8 },
+                }}
+              />
+            </Stack>
+          </Grid.Col>
+
+          {/* Columna Derecha: Valoración Financiera y Notas */}
+          <Grid.Col span={{ base: 12, md: 6 }}>
+            <Stack gap="sm">
+              <Text fw={700} size="sm" c="teal">
+                2. Valoración Financiera & Notas
+              </Text>
+
+              <Card withBorder radius="md" p="sm" bg="var(--anican-bg-card)">
+                <Stack gap="xs">
+                  <Switch
+                    label="¿Deseas registrar una valoración financiera?"
+                    checked={esMonetario}
+                    onChange={(e) => setEsMonetario(e.currentTarget.checked)}
+                    styles={{
+                      label: {
+                        fontWeight: 600,
+                        color: "var(--anican-azul-oscuro)",
+                        fontSize: "13px",
+                      },
+                    }}
+                  />
+
+                  {esMonetario && (
+                    <>
+                      <Group grow gap="xs">
+                        <NumberInput
+                          label="Monto Estimado"
+                          placeholder="Ej. 500"
+                          required
+                          min={0.01}
+                          decimalScale={2}
+                          value={montoOriginal}
+                          onChange={(value) => setMontoOriginal(value)}
+                          styles={{
+                            label: {
+                              fontWeight: 600,
+                              color: "var(--anican-azul-oscuro)",
+                              marginBottom: 4,
+                            },
+                            input: { borderRadius: 8 },
+                          }}
+                        />
+
+                        <Select
+                          label="Moneda"
+                          required
+                          data={[
+                            { value: "USD", label: "Dólares (USD)" },
+                            { value: "VES", label: "Bolívares (VES)" },
+                            { value: "COP", label: "Pesos (COP)" },
+                          ]}
+                          value={moneda}
+                          onChange={(value) => setMoneda(value)}
+                          styles={{
+                            label: {
+                              fontWeight: 600,
+                              color: "var(--anican-azul-oscuro)",
+                              marginBottom: 4,
+                            },
+                            input: { borderRadius: 8 },
+                          }}
+                        />
+                      </Group>
+
+                      {moneda !== "USD" ? (
+                        <TextInput
+                          label="Tasa de Cambio Aplicada"
+                          value={`1 USD = ${tasaCambio.toFixed(4)} ${moneda}`}
+                          readOnly
+                          styles={{
+                            label: {
+                              fontWeight: 600,
+                              color: "var(--anican-azul-oscuro)",
+                              marginBottom: 4,
+                            },
+                            input: {
+                              borderRadius: 8,
+                              backgroundColor: "var(--anican-bg)",
+                              fontWeight: 600,
+                            },
+                          }}
+                        />
+                      ) : (
+                        <TextInput
+                          label="Valor Contable (USD)"
+                          value={`$ ${numOrig.toFixed(2)} USD`}
+                          readOnly
+                          styles={{
+                            label: {
+                              fontWeight: 600,
+                              color: "var(--anican-azul-oscuro)",
+                              marginBottom: 4,
+                            },
+                            input: {
+                              borderRadius: 8,
+                              backgroundColor: "var(--anican-bg)",
+                            },
+                          }}
+                        />
+                      )}
+
+                      {moneda !== "USD" && (
+                        <Text size="xs" c="dimmed" fw={600} ta="right">
+                          Equivalente contable:{" "}
+                          <strong style={{ color: "var(--anican-teal)" }}>
+                            ${" "}
+                            {equivalenciaUsdCalculada.toLocaleString("es-ES", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}{" "}
+                            USD
+                          </strong>
+                        </Text>
+                      )}
+                    </>
+                  )}
+                </Stack>
+              </Card>
+
+              <Textarea
+                label="Observaciones"
+                placeholder="Detalles adicionales, referencia bancaria..."
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                minRows={3}
+                styles={{
+                  label: {
+                    fontWeight: 600,
+                    color: "var(--anican-azul-oscuro)",
+                    marginBottom: 4,
+                  },
+                  input: { borderRadius: 8 },
+                }}
+              />
+            </Stack>
+          </Grid.Col>
+        </Grid>
+
+        <Divider my="xs" />
+
+        <Group justify="flex-end">
+          <Button
+            variant="outline"
+            color="gray"
+            onClick={onClose}
+            disabled={loading}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" color="teal" loading={loading}>
+            Registrar Ingreso
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+export function RecibidaModal({
+  opened,
+  onClose,
+  onSave,
+}: RecibidaModalProps) {
   return (
     <Modal
       opened={opened}
@@ -217,239 +449,7 @@ export function RecibidaModal({
         },
       }}
     >
-      <form onSubmit={handleSubmit}>
-        <Stack gap="md">
-          {error && (
-            <Alert icon={<IconAlertCircle size={16} />} color="red" variant="light">
-              {error}
-            </Alert>
-          )}
-
-          <Grid>
-            {/* Columna Izquierda: Información General */}
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <Stack gap="sm">
-                <Text fw={700} size="sm" c="teal">
-                  1. Datos de la Donación
-                </Text>
-
-                <DateInput
-                  label="Fecha del Ingreso"
-                  placeholder="Seleccionar fecha"
-                  required
-                  value={fecha}
-                  onChange={(val: any) => setFecha(val)}
-                  maxDate={new Date()}
-                  valueFormat="DD/MM/YYYY"
-                  styles={{
-                    label: {
-                      fontWeight: 600,
-                      color: "var(--anican-azul-oscuro)",
-                      marginBottom: 4,
-                    },
-                    input: { borderRadius: 8 },
-                  }}
-                />
-
-                <TextInput
-                  label="Entidad Donante / Benefactor"
-                  placeholder="Ej. Farmatodo, Chevron, Particular Anónimo"
-                  required
-                  value={entidadDonante}
-                  onChange={(e) => setEntidadDonante(e.target.value)}
-                  styles={{
-                    label: {
-                      fontWeight: 600,
-                      color: "var(--anican-azul-oscuro)",
-                      marginBottom: 4,
-                    },
-                    input: { borderRadius: 8 },
-                  }}
-                />
-
-                <Select
-                  label="Artículo / Donativo del Catálogo"
-                  placeholder="Seleccionar artículo"
-                  required
-                  searchable
-                  data={ayudaOptions}
-                  value={idAyuda}
-                  onChange={(value) => setIdAyuda(value)}
-                  styles={{
-                    label: {
-                      fontWeight: 600,
-                      color: "var(--anican-azul-oscuro)",
-                      marginBottom: 4,
-                    },
-                    input: { borderRadius: 8 },
-                  }}
-                />
-
-                <TextInput
-                  label="Detalle / Descripción de la Donación"
-                  placeholder="Ej. 10 cajas de Ensure, 5 botes de Medicamento"
-                  required
-                  value={montoOCantidad}
-                  onChange={(e) => setMontoOCantidad(e.target.value)}
-                  styles={{
-                    label: {
-                      fontWeight: 600,
-                      color: "var(--anican-azul-oscuro)",
-                      marginBottom: 4,
-                    },
-                    input: { borderRadius: 8 },
-                  }}
-                />
-              </Stack>
-            </Grid.Col>
-
-            {/* Columna Derecha: Valoración Financiera y Notas */}
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <Stack gap="sm">
-                <Text fw={700} size="sm" c="teal">
-                  2. Valoración Financiera & Notas
-                </Text>
-
-                <Card withBorder radius="md" p="sm" bg="var(--anican-bg-card, #f8f9fa)">
-                  <Stack gap="xs">
-                    <Switch
-                      label="¿Deseas registrar una valoración financiera?"
-                      checked={esMonetario}
-                      onChange={(e) => setEsMonetario(e.currentTarget.checked)}
-                      styles={{
-                        label: {
-                          fontWeight: 600,
-                          color: "var(--anican-azul-oscuro)",
-                          fontSize: "13px",
-                        },
-                      }}
-                    />
-
-                    {esMonetario && (
-                      <>
-                        <Group grow gap="xs">
-                          <NumberInput
-                            label="Monto Estimado"
-                            placeholder="Ej. 500"
-                            required
-                            min={0.01}
-                            decimalScale={2}
-                            value={montoOriginal}
-                            onChange={(value) => setMontoOriginal(value)}
-                            styles={{
-                              label: {
-                                fontWeight: 600,
-                                color: "var(--anican-azul-oscuro)",
-                                marginBottom: 4,
-                              },
-                              input: { borderRadius: 8 },
-                            }}
-                          />
-
-                          <Select
-                            label="Moneda"
-                            required
-                            data={[
-                              { value: "USD", label: "Dólares (USD)" },
-                              { value: "VES", label: "Bolívares (VES)" },
-                              { value: "COP", label: "Pesos (COP)" },
-                            ]}
-                            value={moneda}
-                            onChange={(value) => setMoneda(value)}
-                            styles={{
-                              label: {
-                                fontWeight: 600,
-                                color: "var(--anican-azul-oscuro)",
-                                marginBottom: 4,
-                              },
-                              input: { borderRadius: 8 },
-                            }}
-                          />
-                        </Group>
-
-                        {moneda !== "USD" ? (
-                          <TextInput
-                            label="Tasa de Cambio Aplicada"
-                            value={`1 USD = ${Number(tasaCambio).toFixed(4)} ${moneda}`}
-                            readOnly
-                            styles={{
-                              label: {
-                                fontWeight: 600,
-                                color: "var(--anican-azul-oscuro)",
-                                marginBottom: 4,
-                              },
-                              input: {
-                                borderRadius: 8,
-                                backgroundColor: "var(--anican-bg)",
-                                fontWeight: 600,
-                              },
-                            }}
-                          />
-                        ) : (
-                          <TextInput
-                            label="Valor Contable (USD)"
-                            value={`$ ${numOrig.toFixed(2)} USD`}
-                            readOnly
-                            styles={{
-                              label: {
-                                fontWeight: 600,
-                                color: "var(--anican-azul-oscuro)",
-                                marginBottom: 4,
-                              },
-                              input: { borderRadius: 8, backgroundColor: "var(--anican-bg)" },
-                            }}
-                          />
-                        )}
-
-                        {moneda !== "USD" && (
-                          <Text size="xs" c="dimmed" fw={600} ta="right">
-                            Equivalente contable:{" "}
-                            <strong style={{ color: "#0c8599" }}>
-                              $ {equivalenciaUsdCalculada.toLocaleString("es-ES", {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}{" "}
-                              USD
-                            </strong>
-                          </Text>
-                        )}
-                      </>
-                    )}
-                  </Stack>
-                </Card>
-
-                <Textarea
-                  label="Observaciones"
-                  placeholder="Detalles adicionales, referencia bancaria..."
-                  value={observaciones}
-                  onChange={(e) => setObservaciones(e.target.value)}
-                  minRows={3}
-                  styles={{
-                    label: {
-                      fontWeight: 600,
-                      color: "var(--anican-azul-oscuro)",
-                      marginBottom: 4,
-                    },
-                    input: { borderRadius: 8 },
-                  }}
-                />
-              </Stack>
-            </Grid.Col>
-          </Grid>
-
-          <Divider my="xs" />
-
-          <Group justify="flex-end">
-            <Button variant="outline" color="gray" onClick={onClose} disabled={loading}>
-              Cancelar
-            </Button>
-            <Button type="submit" color="teal" loading={loading}>
-              Registrar Ingreso
-            </Button>
-          </Group>
-        </Stack>
-      </form>
+      {opened && <RecibidaForm onClose={onClose} onSave={onSave} />}
     </Modal>
   );
 }
-

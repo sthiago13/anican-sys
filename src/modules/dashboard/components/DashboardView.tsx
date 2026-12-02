@@ -179,7 +179,9 @@ export function DashboardView() {
         </div>
         <SegmentedControl
           value={periodo}
-          onChange={(value) => setPeriodo(value as any)}
+          onChange={(value) =>
+            setPeriodo(value as "diario" | "semanal" | "mensual" | "anual")
+          }
           data={[
             { label: "Diario", value: "diario" },
             { label: "Semanal", value: "semanal" },

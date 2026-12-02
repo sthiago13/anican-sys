@@ -1,6 +1,24 @@
-import React from 'react';
+import React from "react";
+import { type DatePartsValue } from "./DatePickerParts";
+import { type NumberRangeValue } from "./NumberRangeFilter";
 
-export type FilterType = 'select' | 'date-parts' | 'date-range' | 'number-range' | 'boolean';
+export type FilterType =
+  | "select"
+  | "date-parts"
+  | "date-range"
+  | "number-range"
+  | "boolean";
+
+export type DateRangeValue = [Date | null, Date | null];
+
+export type FilterValue =
+  | string
+  | boolean
+  | null
+  | undefined
+  | DatePartsValue
+  | DateRangeValue
+  | NumberRangeValue;
 
 export interface FilterOption {
   value: string;
@@ -14,5 +32,5 @@ export interface FilterConfig {
   icon?: React.ReactNode;
   options?: FilterOption[];
   placeholder?: string;
-  defaultValue?: any;
+  defaultValue?: FilterValue;
 }

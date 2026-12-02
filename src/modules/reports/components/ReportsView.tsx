@@ -82,7 +82,7 @@ export const ReportsView: React.FC = () => {
 
     const wb = utils.book_new();
 
-    const autoFitColumns = (aoa: any[][]) => {
+    const autoFitColumns = (aoa: unknown[][]) => {
       if (aoa.length === 0) return [];
       const colCount = Math.max(...aoa.map((row) => row.length));
       const widths: { wch: number }[] = [];
@@ -296,7 +296,10 @@ export const ReportsView: React.FC = () => {
         <Group
           justify="space-between"
           align="flex-start"
-          style={{ borderBottom: "2px solid #1a365d", paddingBottom: 15 }}
+          style={{
+            borderBottom: "2px solid var(--anican-azul-oscuro)",
+            paddingBottom: 15,
+          }}
         >
           <Group gap="md" align="center">
             {branding.logo_url && (
@@ -309,11 +312,19 @@ export const ReportsView: React.FC = () => {
             <div>
               <Title
                 order={1}
-                style={{ color: "#1a365d", fontSize: 22, fontWeight: 800 }}
+                style={{
+                  color: "var(--anican-azul-oscuro)",
+                  fontSize: 22,
+                  fontWeight: 800,
+                }}
               >
                 {branding.nombre_fundacion || "FUNDACIÓN ANICAN"}
               </Title>
-              <Text size="sm" fw={600} style={{ color: "#e07e00" }}>
+              <Text
+                size="sm"
+                fw={600}
+                style={{ color: "var(--anican-naranja-hover)" }}
+              >
                 Ayuda a Niños con Cáncer
               </Text>
               <Text size="xs" c="dimmed">
@@ -324,7 +335,10 @@ export const ReportsView: React.FC = () => {
             </div>
           </Group>
           <div style={{ textAlign: "right" }}>
-            <Title order={3} style={{ color: "#1a365d", fontSize: 16 }}>
+            <Title
+              order={3}
+              style={{ color: "var(--anican-azul-oscuro)", fontSize: 16 }}
+            >
               Reporte Analítico e Histórico de Gestión
             </Title>
             <Text size="xs" fw={500}>

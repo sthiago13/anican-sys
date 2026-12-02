@@ -82,8 +82,8 @@ export function PatientsView() {
     setPage(1);
   };
 
-  const handleFiltersChange = (newFilters: Record<string, unknown>) => {
-    setFilters(newFilters as unknown as PatientFilters);
+  const handleFiltersChange = (newFilters: PatientFilters) => {
+    setFilters(newFilters);
     setPage(1);
   };
 

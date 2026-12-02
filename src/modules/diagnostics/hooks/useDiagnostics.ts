@@ -1,41 +1,38 @@
-import { useState, useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../config/supabase";
 import { type Diagnostico } from "../../patients/types";
 
 export function useDiagnostics() {
-  const [diagnosticos, setDiagnosticos] = useState<Diagnostico[]>([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
 
-  const fetchDiagnostics = async () => {
-    setLoading(true);
-    try {
+  const {
+    data: diagnosticos = [],
+    isLoading,
+    refetch,
+  } = useQuery({
+    queryKey: ["diagnosticos", "list"],
+    queryFn: async () => {
       const { data, error } = await supabase
         .from("diagnosticos")
         .select("*")
         .order("nombre", { ascending: true });
 
       if (error) throw error;
-      setDiagnosticos(data || []);
-    } catch (err) {
-      console.error("Error al cargar diagnósticos:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      return (data || []) as Diagnostico[];
+    },
+  });
 
-  useEffect(() => {
-    void fetchDiagnostics();
-  }, []);
-
-  const handleSaveDiagnostico = async (
-    id: string | null,
-    nombre: string,
-    descripcion: string
-  ) => {
-    setLoading(true);
-    try {
+  const saveMutation = useMutation({
+    mutationFn: async ({
+      id,
+      nombre,
+      descripcion,
+    }: {
+      id: string | null;
+      nombre: string;
+      descripcion: string;
+    }) => {
       if (id) {
-        // Actualizar
         const { error } = await supabase
           .from("diagnosticos")
           .update({
@@ -46,7 +43,6 @@ export function useDiagnostics() {
 
         if (error) throw error;
       } else {
-        // Crear nuevo
         const { error } = await supabase
           .from("diagnosticos")
           .insert([
@@ -58,18 +54,14 @@ export function useDiagnostics() {
 
         if (error) throw error;
       }
-      await fetchDiagnostics();
-    } catch (err) {
-      console.error("Error al guardar diagnóstico:", err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["diagnosticos"] });
+    },
+  });
 
-  const handleDeleteDiagnostico = async (id: string) => {
-    setLoading(true);
-    try {
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
       const { data, error } = await supabase
         .from("diagnosticos")
         .delete()
@@ -83,19 +75,38 @@ export function useDiagnostics() {
           { code: "42501" }
         );
       }
-      await fetchDiagnostics();
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["diagnosticos"] });
+    },
+  });
+
+  const handleSaveDiagnostico = async (
+    id: string | null,
+    nombre: string,
+    descripcion: string
+  ) => {
+    try {
+      await saveMutation.mutateAsync({ id, nombre, descripcion });
+    } catch (err) {
+      console.error("Error al guardar diagnóstico:", err);
+      throw err;
+    }
+  };
+
+  const handleDeleteDiagnostico = async (id: string) => {
+    try {
+      await deleteMutation.mutateAsync(id);
     } catch (err) {
       console.error("Error al eliminar diagnóstico:", err);
       throw err;
-    } finally {
-      setLoading(false);
     }
   };
 
   return {
     diagnosticos,
-    loading,
-    fetchDiagnostics,
+    loading: isLoading || saveMutation.isPending || deleteMutation.isPending,
+    fetchDiagnostics: refetch,
     handleSaveDiagnostico,
     handleDeleteDiagnostico,
   };

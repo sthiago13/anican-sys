@@ -1,25 +1,25 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Group, Tooltip } from "@mantine/core";
 import { IconFilter, IconFilterOff } from "@tabler/icons-react";
-import { type FilterConfig } from "./types";
+import { type DateRangeValue, type FilterConfig, type FilterValue } from "./types";
 import { FilterDropdown } from "../FilterDropdown";
 import { DatePickerParts, type DatePartsValue } from "./DatePickerParts";
 import { DatePickerRange } from "./DatePickerRange";
 import { NumberRangeFilter, type NumberRangeValue } from "./NumberRangeFilter";
 import { IconButton } from "../IconButton";
 
-export interface FilterBarProps {
+export interface FilterBarProps<T extends object = Record<string, FilterValue>> {
   configs: FilterConfig[];
-  values: Record<string, any>;
-  onChange: (values: Record<string, any>) => void;
-  initialValues?: Record<string, any>;
+  values: T;
+  onChange: (values: T) => void;
+  initialValues?: T;
   onReset?: () => void;
   showFilters?: boolean;
   onToggleShowFilters?: () => void;
   activeCount?: number;
 }
 
-export const FilterBar: React.FC<FilterBarProps> = ({
+export function FilterBar<T extends object = Record<string, FilterValue>>({
   configs,
   values,
   onChange,
@@ -28,7 +28,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   showFilters,
   onToggleShowFilters,
   activeCount,
-}) => {
+}: FilterBarProps<T>) {
   const [internalShowFilters, setInternalShowFilters] = useState(false);
 
   const isExpanded =
@@ -42,14 +42,17 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     }
   };
 
+  const valuesRecord = values as Record<string, FilterValue>;
+  const initialRecord = initialValues as Record<string, FilterValue> | undefined;
+
   const computedActiveCount = (): number => {
     if (activeCount !== undefined) return activeCount;
-    if (!initialValues) return 0;
+    if (!initialRecord) return 0;
 
     let count = 0;
-    Object.keys(initialValues).forEach((key) => {
-      const val = values[key];
-      const init = initialValues[key];
+    Object.keys(initialRecord).forEach((key) => {
+      const val = valuesRecord[key];
+      const init = initialRecord[key];
 
       if (val === undefined) return;
 
@@ -58,10 +61,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       } else if (
         typeof val === "object" &&
         val !== null &&
+        !(val instanceof Date) &&
         typeof init === "object" &&
-        init !== null
+        init !== null &&
+        !(init instanceof Date)
       ) {
-        if (Object.keys(val).some((k) => val[k] !== init[k])) count++;
+        const valObj = val as unknown as Record<string, unknown>;
+        const initObj = init as unknown as Record<string, unknown>;
+        if (Object.keys(valObj).some((k) => valObj[k] !== initObj[k])) count++;
       } else if (val !== init) {
         count++;
       }
@@ -80,7 +87,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     }
   };
 
-  const handleFilterChange = (key: string, value: any) => {
+  const handleFilterChange = (key: string, value: FilterValue) => {
     onChange({
       ...values,
       [key]: value,
@@ -105,7 +112,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         }}
       >
         {configs.map((config) => {
-          const value = values[config.key];
+          const value = valuesRecord[config.key];
 
           switch (config.type) {
             case "select":
@@ -115,7 +122,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                   label={config.label}
                   icon={config.icon}
                   options={config.options || []}
-                  selectedValue={value}
+                  selectedValue={typeof value === "string" ? value : ""}
                   onSelect={(val) => handleFilterChange(config.key, val)}
                 />
               );
@@ -137,7 +144,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                   key={config.key}
                   label={config.label}
                   icon={config.icon}
-                  value={value as [Date | null, Date | null]}
+                  value={value as DateRangeValue}
                   onChange={(val) => handleFilterChange(config.key, val)}
                   placeholder={config.placeholder}
                 />
@@ -191,4 +198,4 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       </IconButton>
     </Group>
   );
-};
+}

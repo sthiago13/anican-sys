@@ -2,16 +2,21 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../../config/supabase";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { usePermissions } from "../../auth/hooks/usePermissions";
-import { 
-  type DonacionRecibida, 
-  type DonacionEntregada, 
+import {
+  type DonacionRecibida,
+  type DonacionEntregada,
   type DonacionPendiente,
   type DonacionPendienteEdicion,
   type DestinoDonacionPublico,
-  type RecibidasFilters, 
+  type RecibidasFilters,
   type EntregadasFilters,
-  type PendientesFilters 
+  type PendientesFilters,
 } from "../types";
+import {
+  fetchFilteredDonacionesEntregadas,
+  fetchFilteredDonacionesPendientes,
+  fetchFilteredDonacionesRecibidas,
+} from "./donationsQueries";
 
 interface UseDonationsParams {
   pageRecibidas: number;
@@ -24,224 +29,6 @@ interface UseDonationsParams {
   filtersRecibidas?: RecibidasFilters;
   filtersEntregadas?: EntregadasFilters;
   filtersPendientes?: PendientesFilters;
-}
-
-const DONACIONES_PENDIENTES_SELECT_FIELDS = `
-  *,
-  catalogo_ayudas (
-    nombre_articulo,
-    categoria
-  )
-`;
-
-const DONACIONES_RECIBIDAS_SELECT_FIELDS = `
-  *,
-  catalogo_ayudas (
-    nombre_articulo,
-    categoria
-  )
-`;
-
-const DONACIONES_ENTREGADAS_SELECT_FIELDS = `
-  *,
-  pacientes (
-    nombres
-  ),
-  catalogo_ayudas (
-    nombre_articulo,
-    categoria
-  )
-`;
-
-const formatLocalDate = (d: Date) => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
-async function fetchFilteredDonacionesPendientes({
-  searchPendientes,
-  filtersPendientes,
-  pagePendientes,
-  pageSize,
-  countExact = false,
-}: {
-  searchPendientes?: string;
-  filtersPendientes?: PendientesFilters;
-  pagePendientes?: number;
-  pageSize?: number;
-  countExact?: boolean;
-}) {
-  let query = supabase
-    .from("donaciones_pendientes")
-    .select(DONACIONES_PENDIENTES_SELECT_FIELDS, countExact ? { count: "exact" } : undefined);
-
-  if (searchPendientes?.trim()) {
-    const search = searchPendientes.trim();
-    query = query.or(`entidad_donante.ilike.%${search}%,observaciones.ilike.%${search}%,referencia.ilike.%${search}%`);
-  }
-
-  if (filtersPendientes) {
-    if (filtersPendientes.estado && filtersPendientes.estado !== "Todos") {
-      query = query.eq("estado", filtersPendientes.estado);
-    } else if (!filtersPendientes.estado) {
-      query = query.eq("estado", "Pendiente");
-    }
-
-    if (
-      filtersPendientes.fechaRango &&
-      filtersPendientes.fechaRango[0] &&
-      filtersPendientes.fechaRango[1]
-    ) {
-      const start = formatLocalDate(filtersPendientes.fechaRango[0]);
-      const end = formatLocalDate(filtersPendientes.fechaRango[1]);
-      query = query.gte("fecha", start).lte("fecha", end);
-    }
-  } else {
-    query = query.eq("estado", "Pendiente");
-  }
-
-  query = query.order("created_at", { ascending: false });
-
-  if (pagePendientes !== undefined && pageSize !== undefined) {
-    const from = (pagePendientes - 1) * pageSize;
-    const to = pagePendientes * pageSize - 1;
-    query = query.range(from, to);
-  }
-
-  return await query;
-}
-
-async function fetchFilteredDonacionesRecibidas({
-  searchRecibidas,
-  filtersRecibidas,
-  pageRecibidas,
-  pageSize,
-  countExact = false,
-}: {
-  searchRecibidas?: string;
-  filtersRecibidas?: RecibidasFilters;
-  pageRecibidas?: number;
-  pageSize?: number;
-  countExact?: boolean;
-}) {
-  let query = supabase
-    .from("donaciones_recibidas")
-    .select(DONACIONES_RECIBIDAS_SELECT_FIELDS, countExact ? { count: "exact" } : undefined);
-
-  if (searchRecibidas?.trim()) {
-    const search = searchRecibidas.trim();
-    query = query.ilike("entidad_donante", `%${search}%`);
-  }
-
-  if (filtersRecibidas) {
-    if (filtersRecibidas.ayuda && filtersRecibidas.ayuda !== "Todos") {
-      query = query.eq("id_ayuda", filtersRecibidas.ayuda);
-    }
-
-    if (
-      filtersRecibidas.fechaRango &&
-      filtersRecibidas.fechaRango[0] &&
-      filtersRecibidas.fechaRango[1]
-    ) {
-      const start = formatLocalDate(filtersRecibidas.fechaRango[0]);
-      const end = formatLocalDate(filtersRecibidas.fechaRango[1]);
-      query = query.gte("fecha", start).lte("fecha", end);
-    }
-  }
-
-  query = query.order("fecha", { ascending: false });
-
-  if (pageRecibidas !== undefined && pageSize !== undefined) {
-    const from = (pageRecibidas - 1) * pageSize;
-    const to = pageRecibidas * pageSize - 1;
-    query = query.range(from, to);
-  }
-
-  return await query;
-}
-
-async function fetchFilteredDonacionesEntregadas({
-  searchEntregadas,
-  filtersEntregadas,
-  pageEntregadas,
-  pageSize,
-  countExact = false,
-}: {
-  searchEntregadas?: string;
-  filtersEntregadas?: EntregadasFilters;
-  pageEntregadas?: number;
-  pageSize?: number;
-  countExact?: boolean;
-}) {
-  let query = supabase
-    .from("donaciones_entregadas")
-    .select(DONACIONES_ENTREGADAS_SELECT_FIELDS, countExact ? { count: "exact" } : undefined);
-
-  if (searchEntregadas?.trim()) {
-    const search = searchEntregadas.trim();
-
-    const { data: pacs } = await supabase
-      .from("pacientes")
-      .select("id")
-      .ilike("nombres", `%${search}%`);
-
-    const { data: ayudasData } = await supabase
-      .from("catalogo_ayudas")
-      .select("id")
-      .ilike("nombre_articulo", `%${search}%`);
-
-    const pacIds = pacs?.map((p) => p.id) || [];
-    const ayudaIds = ayudasData?.map((a) => a.id) || [];
-
-    let orConditions = `beneficiario_externo.ilike.%${search}%,observaciones.ilike.%${search}%`;
-    if (pacIds.length > 0) {
-      orConditions += `,id_paciente.in.(${pacIds.join(",")})`;
-    }
-    if (ayudaIds.length > 0) {
-      orConditions += `,id_ayuda.in.(${ayudaIds.join(",")})`;
-    }
-    query = query.or(orConditions);
-  }
-
-  if (filtersEntregadas) {
-    if (filtersEntregadas.ayuda && filtersEntregadas.ayuda !== "Todos") {
-      query = query.eq("id_ayuda", filtersEntregadas.ayuda);
-    }
-
-    if (filtersEntregadas.tipoBeneficiario === "Paciente") {
-      query = query.not("id_paciente", "is", null);
-    } else if (filtersEntregadas.tipoBeneficiario === "Externo") {
-      query = query.is("id_paciente", null);
-    }
-
-    if (filtersEntregadas.conSoporte === "Con Soporte") {
-      query = query.eq("con_soporte", true);
-    } else if (filtersEntregadas.conSoporte === "Sin Soporte") {
-      query = query.eq("con_soporte", false);
-    }
-
-    if (
-      filtersEntregadas.fechaRango &&
-      filtersEntregadas.fechaRango[0] &&
-      filtersEntregadas.fechaRango[1]
-    ) {
-      const start = formatLocalDate(filtersEntregadas.fechaRango[0]);
-      const end = formatLocalDate(filtersEntregadas.fechaRango[1]);
-      query = query.gte("fecha", start).lte("fecha", end);
-    }
-  }
-
-  query = query.order("fecha", { ascending: false });
-
-  if (pageEntregadas !== undefined && pageSize !== undefined) {
-    const from = (pageEntregadas - 1) * pageSize;
-    const to = pageEntregadas * pageSize - 1;
-    query = query.range(from, to);
-  }
-
-  return await query;
 }
 
 export function useDonations({
@@ -260,7 +47,6 @@ export function useDonations({
   const { canViewPendingDonations } = usePermissions();
   const queryClient = useQueryClient();
 
-  // 1. Query para Catálogo de Ayudas
   const { data: ayudas = [] } = useQuery({
     queryKey: ["catalogo_ayudas"],
     queryFn: async () => {
@@ -289,48 +75,67 @@ export function useDonations({
     staleTime: 1000 * 60 * 10,
   });
 
-  // 2. Query para KPIs agregados globales
-  const { data: stats = { totalEntregadoMonetario: 0, totalRecibidoMonetario: 0, totalRecibidasCount: 0, totalEntregadasCount: 0, allRecibidasStats: [], allEntregadasStats: [] }, isLoading: loadingStats } = useQuery({
+  const {
+    data: stats = {
+      totalEntregadoMonetario: 0,
+      totalRecibidoMonetario: 0,
+      totalRecibidasCount: 0,
+      totalEntregadasCount: 0,
+      allRecibidasStats: [],
+      allEntregadasStats: [],
+    },
+    isLoading: loadingStats,
+  } = useQuery({
     queryKey: ["donations_stats"],
     queryFn: async () => {
-      const { data: recData, error: recError } = await supabase
-        .from("donaciones_recibidas")
-        .select("fecha, created_at, monto_equivalente_usd");
+      const [recRes, entRes] = await Promise.all([
+        supabase
+          .from("donaciones_recibidas")
+          .select("fecha, created_at, monto_equivalente_usd"),
+        supabase
+          .from("donaciones_entregadas")
+          .select("fecha, created_at, monto_equivalente"),
+      ]);
 
-      if (recError) throw recError;
+      if (recRes.error) throw recRes.error;
+      if (entRes.error) throw entRes.error;
 
-      const { data: entData, error: entError } = await supabase
-        .from("donaciones_entregadas")
-        .select("fecha, created_at, monto_equivalente");
+      const recData = recRes.data || [];
+      const entData = entRes.data || [];
 
-      if (entError) throw entError;
-
-      const totalRecibidoMonetario = (recData || []).reduce(
+      const totalRecibidoMonetario = recData.reduce(
         (acc, curr) => acc + (Number(curr.monto_equivalente_usd) || 0),
-        0
+        0,
       );
-      const totalRecibidasCount = recData?.length || 0;
-
-      const totalEntregadoMonetario = (entData || []).reduce(
+      const totalEntregadoMonetario = entData.reduce(
         (acc, curr) => acc + (Number(curr.monto_equivalente) || 0),
-        0
+        0,
       );
-      const totalEntregadasCount = entData?.length || 0;
 
       return {
         totalEntregadoMonetario,
         totalRecibidoMonetario,
-        totalRecibidasCount,
-        totalEntregadasCount,
-        allRecibidasStats: (recData || []) as Array<{ fecha?: string; created_at?: string; monto_equivalente_usd?: number }>,
-        allEntregadasStats: (entData || []) as Array<{ fecha?: string; created_at?: string; monto_equivalente?: number }>,
+        totalRecibidasCount: recData.length,
+        totalEntregadasCount: entData.length,
+        allRecibidasStats: recData as Array<{
+          fecha?: string;
+          created_at?: string;
+          monto_equivalente_usd?: number;
+        }>,
+        allEntregadasStats: entData as Array<{
+          fecha?: string;
+          created_at?: string;
+          monto_equivalente?: number;
+        }>,
       };
     },
   });
 
-  // 3. Query para Donaciones Recibidas (Paginadas y Filtradas)
   const { data: recibidasData, isLoading: loadingRecibidas } = useQuery({
-    queryKey: ["donaciones_recibidas", { pageRecibidas, pageSize, searchRecibidas, filtersRecibidas }],
+    queryKey: [
+      "donaciones_recibidas",
+      { pageRecibidas, pageSize, searchRecibidas, filtersRecibidas },
+    ],
     queryFn: async () => {
       const { data, count, error } = await fetchFilteredDonacionesRecibidas({
         searchRecibidas,
@@ -350,9 +155,11 @@ export function useDonations({
     placeholderData: (previousData) => previousData,
   });
 
-  // 4. Query para Donaciones Entregadas (Paginadas y Filtradas)
   const { data: entregadasData, isLoading: loadingEntregadas } = useQuery({
-    queryKey: ["donaciones_entregadas", { pageEntregadas, pageSize, searchEntregadas, filtersEntregadas }],
+    queryKey: [
+      "donaciones_entregadas",
+      { pageEntregadas, pageSize, searchEntregadas, filtersEntregadas },
+    ],
     queryFn: async () => {
       const { data, count, error } = await fetchFilteredDonacionesEntregadas({
         searchEntregadas,
@@ -372,9 +179,11 @@ export function useDonations({
     placeholderData: (previousData) => previousData,
   });
 
-  // 5. Query para Donaciones Pendientes (Paginadas y Filtradas)
   const { data: pendientesData, isLoading: loadingPendientes } = useQuery({
-    queryKey: ["donaciones_pendientes", { pagePendientes, pageSize, searchPendientes, filtersPendientes }],
+    queryKey: [
+      "donaciones_pendientes",
+      { pagePendientes, pageSize, searchPendientes, filtersPendientes },
+    ],
     enabled: canViewPendingDonations,
     queryFn: async () => {
       const { data, count, error } = await fetchFilteredDonacionesPendientes({
@@ -395,7 +204,6 @@ export function useDonations({
     placeholderData: (previousData) => previousData,
   });
 
-  // Query para obtener el badge count de donaciones pendientes sin revisar ('Pendiente')
   const { data: pendingBadgeCount = 0 } = useQuery({
     queryKey: ["donaciones_pendientes_badge_count"],
     enabled: canViewPendingDonations,
@@ -411,7 +219,12 @@ export function useDonations({
     refetchInterval: 30000,
   });
 
-  // Mutación para aprobar una donación pendiente
+  const invalidateMovementDerivedQueries = () => {
+    void queryClient.invalidateQueries({ queryKey: ["donations_stats"] });
+    void queryClient.invalidateQueries({ queryKey: ["caja_snapshot"] });
+    void queryClient.invalidateQueries({ queryKey: ["reports_data"] });
+  };
+
   const aprobarPendienteMutation = useMutation({
     mutationFn: async ({ id }: { id: string }) => {
       if (!user?.id) {
@@ -425,14 +238,17 @@ export function useDonations({
       if (error) throw error;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["donaciones_pendientes"] });
-      void queryClient.invalidateQueries({ queryKey: ["donaciones_pendientes_badge_count"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["donaciones_pendientes"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["donaciones_pendientes_badge_count"],
+      });
       void queryClient.invalidateQueries({ queryKey: ["donaciones_recibidas"] });
-      void queryClient.invalidateQueries({ queryKey: ["donations_stats"] });
+      invalidateMovementDerivedQueries();
     },
   });
 
-  // Mutación para rechazar una donación pendiente
   const rechazarPendienteMutation = useMutation({
     mutationFn: async ({ id, motivo }: { id: string; motivo?: string }) => {
       if (!user?.id) {
@@ -447,14 +263,24 @@ export function useDonations({
       if (error) throw error;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["donaciones_pendientes"] });
-      void queryClient.invalidateQueries({ queryKey: ["donaciones_pendientes_badge_count"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["donaciones_pendientes"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["donaciones_pendientes_badge_count"],
+      });
       void queryClient.invalidateQueries({ queryKey: ["donations_stats"] });
     },
   });
 
   const editarPendienteMutation = useMutation({
-    mutationFn: async ({ id, edicion }: { id: string; edicion: DonacionPendienteEdicion }) => {
+    mutationFn: async ({
+      id,
+      edicion,
+    }: {
+      id: string;
+      edicion: DonacionPendienteEdicion;
+    }) => {
       if (!user?.id) {
         throw new Error("La sesión del usuario no está disponible.");
       }
@@ -478,12 +304,15 @@ export function useDonations({
       if (error) throw error;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["donaciones_pendientes"] });
-      void queryClient.invalidateQueries({ queryKey: ["donaciones_pendientes_badge_count"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["donaciones_pendientes"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["donaciones_pendientes_badge_count"],
+      });
     },
   });
 
-  // 4. Mutación para guardar donación recibida
   const saveRecibidaMutation = useMutation({
     mutationFn: async (vars: {
       fecha: string;
@@ -515,11 +344,10 @@ export function useDonations({
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["donaciones_recibidas"] });
-      void queryClient.invalidateQueries({ queryKey: ["donations_stats"] });
+      invalidateMovementDerivedQueries();
     },
   });
 
-  // 5. Mutación para guardar donación entregada
   const saveEntregadaMutation = useMutation({
     mutationFn: async (vars: {
       fecha: string;
@@ -554,8 +382,10 @@ export function useDonations({
       if (error) throw error;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["donaciones_entregadas"] });
-      void queryClient.invalidateQueries({ queryKey: ["donations_stats"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["donaciones_entregadas"],
+      });
+      invalidateMovementDerivedQueries();
     },
   });
 
@@ -568,7 +398,7 @@ export function useDonations({
     montoOriginal: number | null,
     tasaCambio: number | null,
     montoEquivalenteUsd: number | null,
-    idAyuda: string
+    idAyuda: string,
   ) => {
     await saveRecibidaMutation.mutateAsync({
       fecha,
@@ -594,7 +424,7 @@ export function useDonations({
     observaciones: string,
     moneda: string,
     montoOriginal: number,
-    tasaCambio: number
+    tasaCambio: number,
   ) => {
     await saveEntregadaMutation.mutateAsync({
       fecha,
@@ -619,11 +449,13 @@ export function useDonations({
     await rechazarPendienteMutation.mutateAsync({ id, motivo });
   };
 
-  const handleEditarPendiente = async (id: string, edicion: DonacionPendienteEdicion) => {
+  const handleEditarPendiente = async (
+    id: string,
+    edicion: DonacionPendienteEdicion,
+  ) => {
     await editarPendienteMutation.mutateAsync({ id, edicion });
   };
 
-  // Obtener donaciones recibidas filtradas sin paginación
   const fetchExportRecibidas = async (): Promise<DonacionRecibida[]> => {
     const { data, error } = await fetchFilteredDonacionesRecibidas({
       searchRecibidas,
@@ -634,7 +466,6 @@ export function useDonations({
     return (data || []) as DonacionRecibida[];
   };
 
-  // Obtener donaciones entregadas filtradas sin paginación
   const fetchExportEntregadas = async (): Promise<DonacionEntregada[]> => {
     const { data, error } = await fetchFilteredDonacionesEntregadas({
       searchEntregadas,

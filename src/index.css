@@ -16,6 +16,9 @@
   --anican-azul-bg: #2b4c7e;
   --anican-amarillo: #ffc22f;
   --anican-amarillo-light: rgba(255, 194, 47, 0.12);
+  --anican-teal: #0c8599;
+  --anican-success-gradient: linear-gradient(135deg, #38a169, #48bb78);
+  --anican-text-on-brand: #ffffff;
 
   /* Neutrales */
   --anican-bg: #f8f9fa;
@@ -25,6 +28,7 @@
   --anican-text: #4a5568;
   --anican-text-heading: #1a365d;
   --anican-text-muted: #a0aec0;
+  --anican-text-dimmed: #666666;
 
   /* Variables semánticas de Tablas */
   --anican-table-th-bg: var(--anican-bg);
@@ -63,6 +67,9 @@
   --anican-azul-claro-light: rgba(144, 202, 249, 0.15);
   --anican-azul-oscuro: #e3f2fd;
   --anican-azul-bg: #1a365d;
+  --anican-teal: #3bc9db;
+  --anican-success-gradient: linear-gradient(135deg, #2f855a, #38a169);
+  --anican-text-on-brand: #ffffff;
 
   /* Neutrales para Modo Oscuro */
   --anican-bg: #141517;
@@ -72,6 +79,7 @@
   --anican-text: #c1c2c5;
   --anican-text-heading: #f8f9fa;
   --anican-text-muted: #7d8084;
+  --anican-text-dimmed: #a6a7ab;
   --anican-naranja-light: rgba(245, 139, 5, 0.15);
   --anican-amarillo-light: rgba(255, 194, 47, 0.15);
 
@@ -398,6 +406,10 @@ p {
   .print-header {
     display: block !important;
     margin-bottom: 2rem !important;
+  }
+
+  .print-header > div {
+    border-bottom-color: #1a365d !important;
   }
 
   /* Preservar legibilidad y colores específicos en tarjetas estadísticas */

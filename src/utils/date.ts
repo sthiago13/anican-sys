@@ -25,14 +25,15 @@ export const normalizeDateInput = (date: Date | string | null): Date | null => {
 
   let parsedDate: Date;
   if (typeof date === "string") {
-    if (date.includes("-")) {
-      const [year, month, day] = date.split("-").map(Number);
+    if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(date.trim())) {
+      const [year, month, day] = date.trim().split("-").map(Number);
       parsedDate = new Date(year, month - 1, day, 12, 0, 0, 0);
-      return parsedDate;
+      return isNaN(parsedDate.getTime()) ? null : parsedDate;
     }
     parsedDate = new Date(date);
     if (isNaN(parsedDate.getTime())) return null;
   } else if (date instanceof Date) {
+    if (isNaN(date.getTime())) return null;
     parsedDate = date;
   } else {
     return null;

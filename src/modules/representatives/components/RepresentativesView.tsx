@@ -67,8 +67,8 @@ export function RepresentativesView() {
     setPage(1);
   };
 
-  const handleFiltersChange = (newFilters: Record<string, unknown>) => {
-    setFilters(newFilters as unknown as RepresentativeFilters);
+  const handleFiltersChange = (newFilters: RepresentativeFilters) => {
+    setFilters(newFilters);
     setPage(1);
   };
 

@@ -1,47 +1,47 @@
-import React, { useState, useEffect } from "react";
-import { Modal, Group, Stack, TextInput, Textarea, ThemeIcon, Text } from "@mantine/core";
+import React, { useState } from "react";
+import {
+  Modal,
+  Group,
+  Stack,
+  TextInput,
+  Textarea,
+  ThemeIcon,
+  Text,
+} from "@mantine/core";
 import { IconUser, IconId, IconPhone, IconMapPin } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
+import { getErrorMessage } from "../../../utils/error";
 import { type Representante } from "../types";
 
 interface RepresentativeModalProps {
   opened: boolean;
   onClose: () => void;
-  onSave: (repData: Omit<Representante, "id" | "created_at" | "pacientes">) => Promise<void>;
+  onSave: (
+    repData: Omit<Representante, "id" | "created_at" | "pacientes">,
+  ) => Promise<void>;
   representante: Representante | null;
 }
 
-export const RepresentativeModal: React.FC<RepresentativeModalProps> = ({
-  opened,
+interface RepresentativeFormProps {
+  onClose: () => void;
+  onSave: RepresentativeModalProps["onSave"];
+  representante: Representante | null;
+  isEdit: boolean;
+}
+
+function RepresentativeForm({
   onClose,
   onSave,
   representante,
-}) => {
-  const [cedula, setCedula] = useState("");
-  const [nombres, setNombres] = useState("");
-  const [telefono1, setTelefono1] = useState("");
-  const [telefono2, setTelefono2] = useState("");
-  const [residencia, setResidencia] = useState("");
+  isEdit,
+}: RepresentativeFormProps) {
+  const [cedula, setCedula] = useState(representante?.cedula || "");
+  const [nombres, setNombres] = useState(representante?.nombres || "");
+  const [telefono1, setTelefono1] = useState(representante?.telefono_1 || "");
+  const [telefono2, setTelefono2] = useState(representante?.telefono_2 || "");
+  const [residencia, setResidencia] = useState(representante?.residencia || "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-
-  // Inicializar el formulario si cambia el representante (para edición)
-  useEffect(() => {
-    if (representante) {
-      setCedula(representante.cedula || "");
-      setNombres(representante.nombres || "");
-      setTelefono1(representante.telefono_1 || "");
-      setTelefono2(representante.telefono_2 || "");
-      setResidencia(representante.residencia || "");
-    } else {
-      setCedula("");
-      setNombres("");
-      setTelefono1("");
-      setTelefono2("");
-      setResidencia("");
-    }
-    setErrors({});
-  }, [representante, opened]);
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -69,17 +69,113 @@ export const RepresentativeModal: React.FC<RepresentativeModalProps> = ({
         residencia: residencia.trim() || undefined,
       });
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setErrors((prev) => ({
         ...prev,
-        submit: err.message || "Ocurrió un error al guardar el representante.",
+        submit: getErrorMessage(
+          err,
+          "Ocurrió un error al guardar el representante.",
+        ),
       }));
     } finally {
       setLoading(false);
     }
   };
 
+  return (
+    <form onSubmit={handleSubmit}>
+      <Stack gap="md" py="xs">
+        <Text size="sm" c="dimmed">
+          {isEdit
+            ? "Modifica la información del tutor legal. Estos cambios se aplicarán a todos los pacientes vinculados."
+            : "Ingresa los datos para registrar un nuevo representante legal en el sistema."}
+        </Text>
+
+        <TextInput
+          label="Cédula de Identidad"
+          placeholder="Ej: 12345678"
+          required
+          leftSection={<IconId size={16} stroke={1.5} />}
+          value={cedula}
+          onChange={(e) => setCedula(e.currentTarget.value)}
+          error={errors.cedula}
+          disabled={loading}
+        />
+
+        <TextInput
+          label="Nombres Completos"
+          placeholder="Ej: María Pérez"
+          required
+          leftSection={<IconUser size={16} stroke={1.5} />}
+          value={nombres}
+          onChange={(e) => setNombres(e.currentTarget.value)}
+          error={errors.nombres}
+          disabled={loading}
+        />
+
+        <Group grow>
+          <TextInput
+            label="Teléfono Principal"
+            placeholder="Ej: 04141234567"
+            leftSection={<IconPhone size={16} stroke={1.5} />}
+            value={telefono1}
+            onChange={(e) => setTelefono1(e.currentTarget.value)}
+            disabled={loading}
+          />
+          <TextInput
+            label="Teléfono Secundario"
+            placeholder="Ej: 02129876543"
+            leftSection={<IconPhone size={16} stroke={1.5} />}
+            value={telefono2}
+            onChange={(e) => setTelefono2(e.currentTarget.value)}
+            disabled={loading}
+          />
+        </Group>
+
+        <Textarea
+          label="Dirección de Residencia"
+          placeholder="Ej: Calle Principal, Casa #10, Sector Centro"
+          leftSection={
+            <IconMapPin size={16} stroke={1.5} style={{ marginTop: 8 }} />
+          }
+          value={residencia}
+          onChange={(e) => setResidencia(e.currentTarget.value)}
+          disabled={loading}
+          autosize
+          minRows={2}
+        />
+
+        {errors.submit && (
+          <Text color="red" size="sm" fw={500}>
+            {errors.submit}
+          </Text>
+        )}
+
+        <Group justify="flex-end" mt="md">
+          <Button
+            variant="outline"
+            color="gray"
+            onClick={onClose}
+            disabled={loading}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" loading={loading}>
+            Guardar
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+export const RepresentativeModal: React.FC<RepresentativeModalProps> = ({
+  opened,
+  onClose,
+  onSave,
+  representante,
+}) => {
   const isEdit = !!representante;
 
   return (
@@ -105,82 +201,15 @@ export const RepresentativeModal: React.FC<RepresentativeModalProps> = ({
       }}
       transitionProps={{ transition: "fade", duration: 200 }}
     >
-      <form onSubmit={handleSubmit}>
-        <Stack gap="md" py="xs">
-          <Text size="sm" c="dimmed">
-            {isEdit
-              ? "Modifica la información del tutor legal. Estos cambios se aplicarán a todos los pacientes vinculados."
-              : "Ingresa los datos para registrar un nuevo representante legal en el sistema."}
-          </Text>
-
-          <TextInput
-            label="Cédula de Identidad"
-            placeholder="Ej: 12345678"
-            required
-            leftSection={<IconId size={16} stroke={1.5} />}
-            value={cedula}
-            onChange={(e) => setCedula(e.currentTarget.value)}
-            error={errors.cedula}
-            disabled={loading}
-          />
-
-          <TextInput
-            label="Nombres Completos"
-            placeholder="Ej: María Pérez"
-            required
-            leftSection={<IconUser size={16} stroke={1.5} />}
-            value={nombres}
-            onChange={(e) => setNombres(e.currentTarget.value)}
-            error={errors.nombres}
-            disabled={loading}
-          />
-
-          <Group grow>
-            <TextInput
-              label="Teléfono Principal"
-              placeholder="Ej: 04141234567"
-              leftSection={<IconPhone size={16} stroke={1.5} />}
-              value={telefono1}
-              onChange={(e) => setTelefono1(e.currentTarget.value)}
-              disabled={loading}
-            />
-            <TextInput
-              label="Teléfono Secundario"
-              placeholder="Ej: 02129876543"
-              leftSection={<IconPhone size={16} stroke={1.5} />}
-              value={telefono2}
-              onChange={(e) => setTelefono2(e.currentTarget.value)}
-              disabled={loading}
-            />
-          </Group>
-
-          <Textarea
-            label="Dirección de Residencia"
-            placeholder="Ej: Calle Principal, Casa #10, Sector Centro"
-            leftSection={<IconMapPin size={16} stroke={1.5} style={{ marginTop: 8 }} />}
-            value={residencia}
-            onChange={(e) => setResidencia(e.currentTarget.value)}
-            disabled={loading}
-            autosize
-            minRows={2}
-          />
-
-          {errors.submit && (
-            <Text color="red" size="sm" fw={500}>
-              {errors.submit}
-            </Text>
-          )}
-
-          <Group justify="flex-end" mt="md">
-            <Button variant="outline" color="gray" onClick={onClose} disabled={loading}>
-              Cancelar
-            </Button>
-            <Button type="submit" loading={loading}>
-              Guardar
-            </Button>
-          </Group>
-        </Stack>
-      </form>
+      {opened && (
+        <RepresentativeForm
+          key={representante?.id ?? "new"}
+          onClose={onClose}
+          onSave={onSave}
+          representante={representante}
+          isEdit={isEdit}
+        />
+      )}
     </Modal>
   );
 };
