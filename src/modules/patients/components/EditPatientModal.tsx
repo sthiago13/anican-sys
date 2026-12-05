@@ -444,11 +444,6 @@ export const EditPatientModal: React.FC<EditPatientModalProps> = ({
       onClose={onClose}
       title="Editar Expediente de Paciente"
       size="lg"
-      centered
-      radius="md"
-      overlayProps={{
-        backgroundOpacity: 0.55,
-      }}
     >
       {opened && (
         <EditPatientForm

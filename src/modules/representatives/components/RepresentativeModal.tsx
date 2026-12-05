@@ -5,10 +5,10 @@ import {
   Stack,
   TextInput,
   Textarea,
-  ThemeIcon,
   Text,
 } from "@mantine/core";
 import { IconUser, IconId, IconPhone, IconMapPin } from "@tabler/icons-react";
+import { ModalHeaderTitle } from "../../../components/UI/ModalHeaderTitle";
 import { Button } from "../../../components/UI/Button";
 import { getErrorMessage } from "../../../utils/error";
 import { type Representante } from "../types";
@@ -183,21 +183,12 @@ export const RepresentativeModal: React.FC<RepresentativeModalProps> = ({
       opened={opened}
       onClose={onClose}
       title={
-        <Group gap="xs">
-          <ThemeIcon color="orange" size="md" radius="md">
-            <IconUser size={18} />
-          </ThemeIcon>
-          <Text fw={700} size="lg" c="var(--anican-azul-oscuro)">
-            {isEdit ? "Editar Representante" : "Nuevo Representante"}
-          </Text>
-        </Group>
+        <ModalHeaderTitle
+          icon={<IconUser size={18} />}
+          title={isEdit ? "Editar Representante" : "Nuevo Representante"}
+        />
       }
-      centered
-      radius="md"
       size="md"
-      overlayProps={{
-        backgroundOpacity: 0.55,
-      }}
     >
       {opened && (
         <RepresentativeForm

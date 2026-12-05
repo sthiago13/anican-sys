@@ -38,11 +38,24 @@ const theme = createTheme({
   components: {
     Modal: Modal.extend({
       defaultProps: {
+        centered: true,
+        radius: "md",
         overlayProps: { backgroundOpacity: 0.55 },
         removeScrollProps: { removeScrollBar: false },
         transitionProps: { transition: "fade", duration: 120 },
       },
       styles: {
+        header: {
+          borderBottom: "1px solid var(--anican-border)",
+          paddingBottom: "var(--mantine-spacing-sm)",
+          marginBottom: "var(--mantine-spacing-sm)",
+        },
+        title: {
+          fontWeight: 700,
+          fontSize: "var(--mantine-font-size-lg)",
+          color: "var(--anican-azul-oscuro)",
+          fontFamily: "var(--font-sans)",
+        },
         overlay: {
           transform: "translateZ(0)",
           willChange: "opacity",

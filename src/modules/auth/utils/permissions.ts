@@ -19,3 +19,19 @@ export function derivePermissions(
     canDeletePatients: isAdmin,
   };
 }
+
+export type Permissions = ReturnType<typeof derivePermissions>;
+
+export type PermissionKey = Exclude<
+  {
+    [K in keyof Permissions]: Permissions[K] extends boolean ? K : never;
+  }[keyof Permissions],
+  "loading"
+>;
+
+export function hasPermission(
+  permissions: Permissions,
+  requiredPermission: PermissionKey,
+): boolean {
+  return !permissions.loading && Boolean(permissions[requiredPermission]);
+}

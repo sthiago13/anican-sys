@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stepper, Group, Stack, Card, Divider } from "@mantine/core";
 import { IconUser, IconStethoscope, IconCheck } from "@tabler/icons-react";
+import { notifications } from "@mantine/notifications";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../../../components/UI/Button";
 import { PageTitle } from "../../../components/UI/PageTitle";
@@ -70,6 +71,11 @@ export const RegistrationStepper: React.FC = () => {
 
   // Validation
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [lastRegistered, setLastRegistered] = useState<{
+    patientName: string;
+    representativeName: string;
+    representativeId: string;
+  } | null>(null);
 
   const resetRepFields = () => {
     setCedula("");
@@ -77,6 +83,39 @@ export const RegistrationStepper: React.FC = () => {
     setTelefono1("");
     setTelefono2("");
     setResidencia("");
+  };
+
+  const resetPatientFields = () => {
+    setPacNombres("");
+    setPacApellidos("");
+    setFechaNacimiento(null);
+    setDiagnostico("");
+    setSexo(null);
+    setEstado("Activo");
+  };
+
+  const handleRegisterAnother = () => {
+    resetRepFields();
+    resetPatientFields();
+    setIsExistingRepresentative(false);
+    setSelectedRepId(null);
+    setLastRegistered(null);
+    setErrors({});
+    setSubmitError(null);
+    setActive(0);
+    setSuccess(false);
+  };
+
+  const handleRegisterSameRep = () => {
+    if (lastRegistered) {
+      setIsExistingRepresentative(true);
+      setSelectedRepId(lastRegistered.representativeId);
+    }
+    resetPatientFields();
+    setErrors({});
+    setSubmitError(null);
+    setActive(1);
+    setSuccess(false);
   };
 
   const handleToggleExisting = (checked: boolean) => {
@@ -218,14 +257,26 @@ export const RegistrationStepper: React.FC = () => {
         );
       }
 
+      const patientFullName = `${pacNombres.trim()} ${pacApellidos.trim()}`;
+      const representativeFullName =
+        insertedRep?.nombres || repNombres.trim();
+
       void queryClient.invalidateQueries({ queryKey: ["pacientes"] });
       void queryClient.invalidateQueries({ queryKey: ["representantes"] });
       void queryClient.invalidateQueries({ queryKey: ["reports_data"] });
+
+      setLastRegistered({
+        patientName: patientFullName,
+        representativeName: representativeFullName,
+        representativeId: finalRepId,
+      });
       setSuccess(true);
 
-      setTimeout(() => {
-        navigate("/pacientes");
-      }, 2000);
+      notifications.show({
+        title: "Registro completado",
+        message: `${patientFullName} fue registrado correctamente.`,
+        color: "teal",
+      });
     } catch (err: unknown) {
       console.error("Error en el proceso de registro:", err);
 
@@ -254,7 +305,15 @@ export const RegistrationStepper: React.FC = () => {
   };
 
   if (success) {
-    return <RegistrationSuccessCard />;
+    return (
+      <RegistrationSuccessCard
+        patientName={lastRegistered?.patientName ?? ""}
+        representativeName={lastRegistered?.representativeName ?? ""}
+        onRegisterAnother={handleRegisterAnother}
+        onRegisterSameRep={handleRegisterSameRep}
+        onGoToPatients={() => navigate("/pacientes")}
+      />
+    );
   }
 
   return (

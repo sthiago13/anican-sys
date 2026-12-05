@@ -28,6 +28,7 @@ import {
   IconFileText,
 } from "@tabler/icons-react";
 import { formatAmountNumber, formatUsd } from "../../../utils/currency";
+import { ModalHeaderTitle } from "../../../components/UI/ModalHeaderTitle";
 import {
   type DestinoDonacionPublico,
   type DonacionPendiente,
@@ -164,21 +165,21 @@ export const VerificarPendienteModal: React.FC<VerificarPendienteModalProps> = (
       opened={opened}
       onClose={handleModalClose}
       title={
-        <Group justify="space-between" style={{ width: "100%" }}>
-          <Group gap="xs">
-            <IconBuildingBank size={24} style={{ color: "var(--anican-azul-oscuro)" }} />
-            <Text fw={700} size="lg" style={{ color: "var(--anican-text)" }}>
-              Verificación de Donación (Landing Page)
-            </Text>
-          </Group>
-          <Badge color={getEstadoBadgeColor(donacion.estado)} variant="light" size="lg">
-            {donacion.estado}
-          </Badge>
-        </Group>
+        <ModalHeaderTitle
+          icon={<IconBuildingBank size={18} />}
+          title="Verificación de Donación (Landing Page)"
+          badge={
+            <Badge
+              color={getEstadoBadgeColor(donacion.estado)}
+              variant="light"
+              size="md"
+            >
+              {donacion.estado}
+            </Badge>
+          }
+        />
       }
       size="xl"
-      centered
-      radius="md"
     >
       <Stack gap="md">
         {errorMessage && (

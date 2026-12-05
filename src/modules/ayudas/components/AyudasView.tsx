@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Stack, Text, Card, Group, Table, ActionIcon, Center, Loader, Badge, Tooltip, Select, Alert } from "@mantine/core";
-import { IconPlus, IconEdit, IconTrash, IconAlertCircle } from "@tabler/icons-react";
+import { IconPlus, IconPencil, IconTrash, IconAlertCircle } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { PageTitle } from "../../../components/UI/PageTitle";
 import { SearchInput } from "../../../components/UI/SearchInput";
@@ -197,7 +197,7 @@ export function AyudasView() {
                                   handleEdit(a);
                                 }}
                               >
-                                <IconEdit size={16} />
+                                <IconPencil size={16} stroke={1.5} />
                               </ActionIcon>
                             </Tooltip>
                             <Tooltip label="Eliminar artículo" position="top" withArrow>

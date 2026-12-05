@@ -1,14 +1,13 @@
 import React from "react";
 import {
   Alert,
-  Group,
   Loader,
   Modal,
   Stack,
   Text,
-  ThemeIcon,
 } from "@mantine/core";
 import { IconAlertCircle, IconUsers } from "@tabler/icons-react";
+import { ModalHeaderTitle } from "../../../components/UI/ModalHeaderTitle";
 import { usePatientImport } from "../hooks/usePatientImport";
 import { ImportConflictsStep } from "./import/ImportConflictsStep";
 import { ImportPreviewStep } from "./import/ImportPreviewStep";
@@ -63,21 +62,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       opened={opened}
       onClose={handleClose}
       title={
-        <Group gap="xs">
-          <ThemeIcon color="orange" size="md" radius="md">
-            <IconUsers size={18} />
-          </ThemeIcon>
-          <Text fw={700} size="lg" c="var(--anican-azul-oscuro)">
-            Importador de Pacientes y Representantes
-          </Text>
-        </Group>
+        <ModalHeaderTitle
+          icon={<IconUsers size={18} />}
+          title="Importar Pacientes desde Excel"
+        />
       }
-      centered
-      radius="md"
       size={isCompactModal ? "md" : "auto"}
-      overlayProps={{
-        backgroundOpacity: 0.55,
-      }}
     >
       {errorMessage && (
         <Alert

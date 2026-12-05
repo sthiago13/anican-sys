@@ -129,15 +129,6 @@ export function DiagnosticoModal({
       opened={opened}
       onClose={onClose}
       title={diagnostico ? "Editar Diagnóstico" : "Nuevo Diagnóstico"}
-      centered
-      radius="md"
-      styles={{
-        title: {
-          fontWeight: 700,
-          color: "var(--anican-azul-oscuro)",
-          fontFamily: "var(--font-sans)",
-        },
-      }}
     >
       {opened && (
         <DiagnosticoForm

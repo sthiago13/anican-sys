@@ -31,8 +31,8 @@ export const RepresentativeConflictCard: React.FC<RepresentativeConflictCardProp
 
     return (
       <Card withBorder p="sm" radius="md">
-        <Group justify="space-between" align="center">
-          <div style={{ flex: 1 }}>
+        <Group justify="space-between" align="center" wrap="wrap" gap="md">
+          <div style={{ flex: 1, minWidth: 280 }}>
             <Text size="xs" c="dimmed">
               Cédula:{" "}
               <strong style={{ color: "var(--anican-text)" }}>
@@ -40,11 +40,12 @@ export const RepresentativeConflictCard: React.FC<RepresentativeConflictCardProp
               </strong>
             </Text>
             <Divider my={6} color="var(--anican-border)" />
-            <Table
-              withColumnBorders
-              verticalSpacing="xs"
-              horizontalSpacing="sm"
-            >
+            <Table.ScrollContainer minWidth={420}>
+              <Table
+                withColumnBorders
+                verticalSpacing="xs"
+                horizontalSpacing="sm"
+              >
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th scope="col">Campo</Table.Th>
@@ -95,8 +96,9 @@ export const RepresentativeConflictCard: React.FC<RepresentativeConflictCardProp
                 </Table.Tr>
               </Table.Tbody>
             </Table>
+            </Table.ScrollContainer>
           </div>
-          <div style={{ width: 180, marginLeft: 16 }}>
+          <div style={{ width: 180, flexShrink: 0 }}>
             <Text size="xs" fw={600} mb={4}>
               Acción a tomar:
             </Text>

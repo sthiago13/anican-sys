@@ -51,8 +51,16 @@ export const ImportPreviewStep: React.FC<ImportPreviewStepProps> = ({
       </Group>
     </Group>
 
-    <ScrollArea style={{ height: 450 }} scrollbarSize={8} type="always">
+    <ScrollArea
+      role="region"
+      aria-label="Vista previa de registros a importar"
+      tabIndex={0}
+      style={{ height: 450 }}
+      scrollbarSize={8}
+      type="always"
+    >
       <Table
+        stickyHeader
         striped
         highlightOnHover
         withTableBorder

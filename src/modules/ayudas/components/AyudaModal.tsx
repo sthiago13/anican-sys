@@ -144,15 +144,6 @@ export function AyudaModal({
       opened={opened}
       onClose={onClose}
       title={ayuda ? "Editar Artículo de Ayuda" : "Nuevo Artículo de Ayuda"}
-      centered
-      radius="md"
-      styles={{
-        title: {
-          fontWeight: 700,
-          color: "var(--anican-azul-oscuro)",
-          fontFamily: "var(--font-sans)",
-        },
-      }}
     >
       {opened && (
         <AyudaForm
