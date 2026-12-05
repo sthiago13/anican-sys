@@ -13,6 +13,7 @@ import { SearchInput } from "../../../components/UI/SearchInput";
 import { FilterBar } from "../../../components/UI/FilterSystem/FilterBar";
 import { type FilterConfig } from "../../../components/UI/FilterSystem/types";
 import { formatDate } from "../../../utils/date";
+import { formatUsd } from "../../../utils/currency";
 import { type DonacionPendiente, type PendientesFilters } from "../types";
 
 interface PendientesDonationsTabProps {
@@ -46,23 +47,21 @@ export function PendientesDonationsTab({
 }: PendientesDonationsTabProps) {
   return (
     <>
-      <Group mb="md" justify="space-between" align="center">
-        <div style={{ flexGrow: 1, maxWidth: 350 }}>
+      <div className="anican-toolbar-row" style={{ marginBottom: 16 }}>
+        <div className="anican-toolbar-search">
           <SearchInput
             placeholder="Buscar pendientes por donante o referencia..."
             onSearchChange={onSearchChange}
             style={{ width: "100%" }}
           />
         </div>
-        <Group gap="sm">
-          <FilterBar
-            configs={filterConfigs}
-            values={filters}
-            initialValues={initialFilters}
-            onChange={onFiltersChange}
-          />
-        </Group>
-      </Group>
+        <FilterBar
+          configs={filterConfigs}
+          values={filters}
+          initialValues={initialFilters}
+          onChange={onFiltersChange}
+        />
+      </div>
 
       {loading && pendientes.length === 0 ? (
         <Center style={{ height: "30vh" }}>
@@ -122,12 +121,13 @@ export function PendientesDonationsTab({
                           </Text>
                         )}
                         {p.monto_equivalente_usd != null && (
-                          <Text size="xs" c="teal" fw={700}>
-                            $
-                            {p.monto_equivalente_usd.toLocaleString("en-US", {
-                              minimumFractionDigits: 2,
-                            })}{" "}
-                            USD
+                          <Text
+                            size="xs"
+                            c="teal"
+                            fw={700}
+                            style={{ fontVariantNumeric: "tabular-nums" }}
+                          >
+                            {formatUsd(p.monto_equivalente_usd, { withCode: true })}
                           </Text>
                         )}
                       </Table.Td>

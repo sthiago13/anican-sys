@@ -7,7 +7,7 @@ export interface StatCardProps {
   value: string | number;
   icon: React.ReactNode;
   trend?: {
-    value: number;
+    value?: number;
     type: 'up' | 'down';
     label?: string;
   };
@@ -27,11 +27,9 @@ export const StatCard: React.FC<StatCardProps> = ({
       p="md"
       radius="md"
       shadow="xs"
-      className="anican-card-hover"
       style={{
         position: 'relative',
         overflow: 'hidden',
-        cursor: 'default',
         height: "100%"
       }}
     >
@@ -40,7 +38,7 @@ export const StatCard: React.FC<StatCardProps> = ({
           <Text size="xs" c="dimmed" fw={700} tt="uppercase">
             {title}
           </Text>
-          <Text size="xl" fw={700} mt={4}>
+          <Text size="xl" fw={700} mt={4} style={{ fontVariantNumeric: 'tabular-nums' }}>
             {value}
           </Text>
         </div>
@@ -66,10 +64,10 @@ export const StatCard: React.FC<StatCardProps> = ({
             c={trend.type === 'up' ? 'teal' : 'red'}
             size="sm"
             fw={700}
-            style={{ display: 'inline-flex', alignItems: 'center' }}
+            style={{ display: 'inline-flex', alignItems: 'center', fontVariantNumeric: 'tabular-nums' }}
           >
             {trend.type === 'up' ? <IconArrowUpRight size={16} /> : <IconArrowDownRight size={16} />}
-            <span>{trend.value}%</span>
+            {trend.value !== undefined && <span>{trend.value}%</span>}
           </Text>
           <Text size="xs" c="dimmed">
             {trend.label || 'respecto al mes anterior'}

@@ -23,12 +23,6 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
         styles={{
           root: {
             transition: 'transform 0.15s ease, background-color 0.2s ease',
-            '&:hover': {
-              transform: 'scale(1.05)',
-            },
-            '&:active': {
-              transform: 'scale(0.95)',
-            },
           },
         }}
         {...props}

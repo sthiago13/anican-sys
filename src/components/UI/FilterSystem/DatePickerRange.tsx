@@ -36,22 +36,20 @@ export const DatePickerRange: React.FC<DatePickerRangeProps> = ({
       aria-label={label}
       styles={{
         root: {
-          width: 250,
+          width: "100%",
+          maxWidth: 250,
+          minWidth: 180,
         },
         input: {
           fontWeight: 500,
           borderColor: "var(--anican-naranja)",
-          color: "var(--anican-naranja)",
+          color: "var(--anican-naranja-text)",
           backgroundColor: "var(--anican-bg-card)",
           cursor: "pointer",
           borderRadius: "var(--mantine-radius-md)",
           paddingLeft: "36px",
           height: "36px",
-          transition: "all 0.2s ease",
-          "&:hover": {
-            backgroundColor: "var(--anican-naranja-light)",
-            borderColor: "var(--anican-naranja)",
-          },
+          transition: "border-color 0.2s ease, background-color 0.2s ease",
         },
         section: {
           pointerEvents: "none",

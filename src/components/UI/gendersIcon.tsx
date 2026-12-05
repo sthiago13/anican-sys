@@ -1,6 +1,6 @@
 const GenderIcon = ({
   size = 20,
-  color = "#orange",
+  color = "currentColor",
   strokeWidth = 1.5,
   background = "transparent",
   opacity = 1,
@@ -21,6 +21,7 @@ const GenderIcon = ({
 
   return (
     <svg
+      aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
       viewBox={viewBox}
       width={size}

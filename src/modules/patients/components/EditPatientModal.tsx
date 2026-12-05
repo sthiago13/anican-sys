@@ -24,8 +24,6 @@ import { Button } from "../../../components/UI/Button";
 import type { Paciente, Representante, Diagnostico } from "../types";
 import { formatLocalDate, normalizeDateInput } from "../../../utils/date";
 
-import "@mantine/dates/styles.css";
-
 interface EditPatientModalProps {
   opened: boolean;
   onClose: () => void;

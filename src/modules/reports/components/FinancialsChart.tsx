@@ -147,8 +147,8 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
       }}
     >
       <Stack gap="md" mb="lg">
-        <Group justify="space-between" align="center" wrap="wrap">
-          <div>
+        <div className="anican-toolbar-row">
+          <div style={{ flexShrink: 0 }}>
             <Group gap="xs">
               <IconTrendingUp
                 size={22}
@@ -176,7 +176,7 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
             initialValues={initialFilters}
             onChange={(newValues) => setFilters(newValues as typeof initialFilters)}
           />
-        </Group>
+        </div>
       </Stack>
 
       {hasData ? (

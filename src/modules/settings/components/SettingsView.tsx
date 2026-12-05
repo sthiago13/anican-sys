@@ -14,6 +14,7 @@ import {
 } from "@mantine/core";
 import { IconAlertCircle, IconCheck, IconCoins } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { useRates } from "../../donations/hooks/useRates";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { formatDate, formatLocalDate } from "../../../utils/date";
@@ -73,24 +74,14 @@ export function SettingsView() {
 
   return (
     <Stack gap="xl" className="anican-fade-in">
-      <div>
-        <Title
-          order={1}
-          style={{
-            letterSpacing: -1,
-            color: "var(--anican-azul-oscuro)",
-          }}
-        >
-          Configuración del Sistema
-        </Title>
-        <Text c="dimmed">
-          Ajustes generales del panel administrativo de Anican
-        </Text>
-      </div>
+      <PageTitle
+        title="Configuración del Sistema"
+        description="Ajustes generales del panel administrativo de Anican"
+      />
 
       <Card withBorder radius="md" p="lg" shadow="xs">
         <Stack gap="md">
-          <Title order={4} c="var(--anican-azul-oscuro)">
+          <Title order={2} size="h4" c="var(--anican-azul-oscuro)">
             Preferencias Generales
           </Title>
           <Text size="sm" c="dimmed">
@@ -127,7 +118,7 @@ export function SettingsView() {
         <Stack gap="md">
           <Group gap="xs">
             <IconCoins size={20} style={{ color: "var(--anican-naranja)" }} />
-            <Title order={4} c="var(--anican-azul-oscuro)">
+            <Title order={2} size="h4" c="var(--anican-azul-oscuro)">
               Tasas de Cambio de Hoy (VES / COP)
             </Title>
           </Group>

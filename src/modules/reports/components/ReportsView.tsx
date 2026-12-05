@@ -13,6 +13,7 @@ import {
   Card,
 } from "@mantine/core";
 import { DatePickerInput } from "@mantine/dates";
+import { notifications } from "@mantine/notifications";
 import {
   IconPrinter,
   IconFileSpreadsheet,
@@ -25,14 +26,16 @@ import {
   IconUsers,
 } from "@tabler/icons-react";
 import { StatCard } from "../../../components/UI/StatCard";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { useReportsData } from "../hooks/useReportsData";
 import { useBranding } from "../../settings/hooks/useBranding";
 import { FinancialsChart } from "./FinancialsChart";
 import { DistributionChart } from "./DistributionChart";
 import { DemographicsChart } from "./DemographicsChart";
-import { utils, writeFile } from "xlsx";
 import dayjs from "dayjs";
 import { exportToCSV, type ColumnDefinition } from "../../../utils/exportUtils";
+import { formatUsd } from "../../../utils/currency";
+import { getErrorMessage } from "../../../utils/error";
 import { type ReportFinancialPoint } from "../types";
 
 export const ReportsView: React.FC = () => {
@@ -71,7 +74,7 @@ export const ReportsView: React.FC = () => {
   }
 
   // Función para exportar a Excel consolidando múltiples reportes en pestañas estructuradas
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (
       financialsChartData.length === 0 &&
       categoriesChartData.length === 0 &&
@@ -79,7 +82,9 @@ export const ReportsView: React.FC = () => {
     )
       return;
 
-    const wb = utils.book_new();
+    try {
+      const { utils, writeFile } = await import("xlsx");
+      const wb = utils.book_new();
 
     const autoFitColumns = (aoa: unknown[][]) => {
       if (aoa.length === 0) return [];
@@ -109,15 +114,15 @@ export const ReportsView: React.FC = () => {
       ["Métrica", "Valor"],
       [
         "Donaciones Recibidas (Ingresos)",
-        `$ ${summary.totalIngresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+        formatUsd(summary.totalIngresosUsd, { withCode: true }),
       ],
       [
         "Ayudas Entregadas (Inversión)",
-        `$ ${summary.totalEgresosUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+        formatUsd(summary.totalEgresosUsd, { withCode: true }),
       ],
       [
         "Balance Neto",
-        `$ ${summary.balanceNetoUsd.toLocaleString("es-ES", { minimumFractionDigits: 2 })} USD`,
+        formatUsd(summary.balanceNetoUsd, { withCode: true }),
       ],
       ["Niños Beneficiados (Periodo)", summary.pacientesUnicosBeneficiados],
       [
@@ -175,7 +180,7 @@ export const ReportsView: React.FC = () => {
       );
       const diagData = [
         [
-          "Diagnóstico Oncopedíatrico",
+          "Diagnóstico Oncopediátrico",
           "Pacientes Activos (Niños)",
           "Porcentaje (%)",
         ],
@@ -214,10 +219,23 @@ export const ReportsView: React.FC = () => {
     }
 
     // Descargar el libro .xlsx consolidado
-    writeFile(
-      wb,
-      `reporte_gestion_anican_${dayjs().format("YYYY-MM-DD")}.xlsx`,
-    );
+      writeFile(
+        wb,
+        `reporte_gestion_anican_${dayjs().format("YYYY-MM-DD")}.xlsx`,
+      );
+      notifications.show({
+        title: "Reporte exportado",
+        message: "El archivo Excel consolidado se descargó correctamente.",
+        color: "teal",
+      });
+    } catch (err) {
+      console.error("Error al exportar reporte:", err);
+      notifications.show({
+        title: "Error al exportar",
+        message: getErrorMessage(err, "No se pudo generar el reporte en Excel."),
+        color: "red",
+      });
+    }
   };
 
   // Función para exportar los datos financieros a CSV reutilizando exportToCSV centralizado
@@ -265,7 +283,7 @@ export const ReportsView: React.FC = () => {
         <Stack align="center" gap="md">
           <Loader color="orange" size="xl" type="bars" />
           <Text size="sm" c="dimmed">
-            Consolidando estadísticas e históricos...
+            Consolidando estadísticas e históricos…
           </Text>
         </Stack>
       </Center>
@@ -276,12 +294,10 @@ export const ReportsView: React.FC = () => {
   const trendBalance =
     summary.balanceNetoUsd >= 0
       ? {
-          value: 100,
           type: "up" as const,
           label: "Balance positivo",
         }
       : {
-          value: 100,
           type: "down" as const,
           label: "Balance deficitario",
         };
@@ -305,20 +321,25 @@ export const ReportsView: React.FC = () => {
               <img
                 src={branding.logo_url}
                 alt={branding.nombre_fundacion}
+                width={54}
+                height={54}
+                loading="lazy"
                 style={{ height: 54, width: "auto", objectFit: "contain" }}
               />
             )}
             <div>
-              <Title
-                order={1}
+              <Text
+                component="p"
                 style={{
                   color: "var(--anican-azul-oscuro)",
                   fontSize: 22,
                   fontWeight: 800,
+                  margin: 0,
+                  lineHeight: 1.2,
                 }}
               >
                 {branding.nombre_fundacion || "FUNDACIÓN ANICAN"}
-              </Title>
+              </Text>
               <Text
                 size="sm"
                 fw={600}
@@ -334,12 +355,18 @@ export const ReportsView: React.FC = () => {
             </div>
           </Group>
           <div style={{ textAlign: "right" }}>
-            <Title
-              order={3}
-              style={{ color: "var(--anican-azul-oscuro)", fontSize: 16 }}
+            <Text
+              component="p"
+              fw={700}
+              style={{
+                color: "var(--anican-azul-oscuro)",
+                fontSize: 16,
+                margin: 0,
+                lineHeight: 1.3,
+              }}
             >
               Reporte Analítico e Histórico de Gestión
-            </Title>
+            </Text>
             <Text size="xs" fw={500}>
               Periodo: {getFormattedPeriod()}
             </Text>
@@ -353,29 +380,14 @@ export const ReportsView: React.FC = () => {
       {/* -------------------------------------------------------------
           CABECERA DE PANTALLA (Oculta al imprimir)
           ------------------------------------------------------------- */}
-      <Group justify="space-between" align="center" className="no-print">
-        <div>
-          <Group gap="xs">
-            <div>
-              <Title
-                order={1}
-                style={{
-                  letterSpacing: -1,
-                  color: "var(--anican-azul-oscuro)",
-                }}
-              >
-                Reportes de Gestión
-              </Title>
-              <Text c="dimmed" size="sm">
-                Consolidación de métricas de la fundación para patrocinadores y
-                auditoría interna
-              </Text>
-            </div>
-          </Group>
-        </div>
+      <Group justify="space-between" align="center" wrap="wrap" gap="md" className="no-print">
+        <PageTitle
+          title="Reportes de Gestión"
+          description="Consolidación de métricas de la fundación para patrocinadores y auditoría interna"
+        />
 
         {/* Acciones principales */}
-        <Group gap="sm">
+        <Group gap="sm" wrap="wrap">
           <Button
             variant="outline"
             color="orange"
@@ -424,7 +436,7 @@ export const ReportsView: React.FC = () => {
         shadow="xs"
         style={{ maxWidth: 680 }}
       >
-        <Group gap="md" align="flex-end" wrap="nowrap">
+        <Group gap="md" align="flex-end" wrap="wrap">
           <DatePickerInput
             leftSection={<IconCalendar size={18} stroke={1.5} />}
             label="Fecha Inicio"
@@ -498,10 +510,7 @@ export const ReportsView: React.FC = () => {
             <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
               <StatCard
                 title="Donaciones Recibidas"
-                value={`$ ${summary.totalIngresosUsd.toLocaleString("es-ES", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}`}
+                value={formatUsd(summary.totalIngresosUsd)}
                 icon={<IconHeartHandshake size={48} />}
                 color="teal"
               />
@@ -510,10 +519,7 @@ export const ReportsView: React.FC = () => {
             <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
               <StatCard
                 title="Ayudas Entregadas (Inversión)"
-                value={`$ ${summary.totalEgresosUsd.toLocaleString("es-ES", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}`}
+                value={formatUsd(summary.totalEgresosUsd)}
                 icon={<IconCash size={48} />}
                 color="orange"
               />
@@ -522,10 +528,7 @@ export const ReportsView: React.FC = () => {
             <Grid.Col span={{ base: 12, md: 4 }}>
               <StatCard
                 title="Balance Neto"
-                value={`$ ${summary.balanceNetoUsd.toLocaleString("es-ES", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}`}
+                value={formatUsd(summary.balanceNetoUsd)}
                 icon={
                   summary.balanceNetoUsd >= 0 ? (
                     <IconTrendingUp size={48} />

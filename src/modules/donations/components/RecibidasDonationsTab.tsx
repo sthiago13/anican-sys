@@ -11,6 +11,7 @@ import { SearchInput } from "../../../components/UI/SearchInput";
 import { FilterBar } from "../../../components/UI/FilterSystem/FilterBar";
 import { type FilterConfig } from "../../../components/UI/FilterSystem/types";
 import { formatDate } from "../../../utils/date";
+import { formatMoney, formatUsd } from "../../../utils/currency";
 import { type DonacionRecibida, type RecibidasFilters } from "../types";
 
 interface RecibidasDonationsTabProps {
@@ -42,23 +43,21 @@ export function RecibidasDonationsTab({
 }: RecibidasDonationsTabProps) {
   return (
     <>
-      <Group mb="md" justify="space-between" align="center">
-        <div style={{ flexGrow: 1, maxWidth: 350 }}>
+      <div className="anican-toolbar-row" style={{ marginBottom: 16 }}>
+        <div className="anican-toolbar-search">
           <SearchInput
             placeholder="Buscar ingresos por donante..."
             onSearchChange={onSearchChange}
             style={{ width: "100%" }}
           />
         </div>
-        <Group gap="sm">
-          <FilterBar
-            configs={filterConfigs}
-            values={filters}
-            initialValues={initialFilters}
-            onChange={onFiltersChange}
-          />
-        </Group>
-      </Group>
+        <FilterBar
+          configs={filterConfigs}
+          values={filters}
+          initialValues={initialFilters}
+          onChange={onFiltersChange}
+        />
+      </div>
 
       {loading && recibidas.length === 0 ? (
         <Center style={{ height: "30vh" }}>
@@ -135,11 +134,13 @@ export function RecibidasDonationsTab({
 
                       <Table.Td>
                         {r.monto_original != null && r.moneda ? (
-                          <Text size="sm" fw={700} c="teal">
-                            {r.monto_original.toLocaleString("es-ES", {
-                              maximumFractionDigits: 2,
-                            })}{" "}
-                            {r.moneda}
+                          <Text
+                            size="sm"
+                            fw={700}
+                            c="teal"
+                            style={{ fontVariantNumeric: "tabular-nums" }}
+                          >
+                            {formatMoney(r.monto_original, r.moneda)}
                           </Text>
                         ) : (
                           <Text size="sm" c="dimmed">
@@ -147,13 +148,12 @@ export function RecibidasDonationsTab({
                           </Text>
                         )}
                         {r.monto_equivalente_usd != null && (
-                          <Text size="xs" c="dimmed">
-                            Equiv: ${" "}
-                            {r.monto_equivalente_usd.toLocaleString("es-ES", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}{" "}
-                            USD
+                          <Text
+                            size="xs"
+                            c="dimmed"
+                            style={{ fontVariantNumeric: "tabular-nums" }}
+                          >
+                            Equiv: {formatUsd(r.monto_equivalente_usd, { withCode: true })}
                           </Text>
                         )}
                       </Table.Td>

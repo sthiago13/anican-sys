@@ -15,10 +15,7 @@ export const Button = React.forwardRef<HTMLButtonElement, CustomButtonProps>(
         radius="md"
         styles={{
           root: {
-            transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-            '&:active': {
-              transform: 'scale(0.98)',
-            },
+            transition: 'transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease',
           },
         }}
         {...props}

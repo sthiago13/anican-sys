@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Stack, Title, Text, Card, Group, Table, ActionIcon, Center, Loader, Badge, Tooltip, Select, Alert } from "@mantine/core";
+import { Stack, Text, Card, Group, Table, ActionIcon, Center, Loader, Badge, Tooltip, Select, Alert } from "@mantine/core";
 import { IconPlus, IconEdit, IconTrash, IconAlertCircle } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { SearchInput } from "../../../components/UI/SearchInput";
 import { useAyudas } from "../hooks/useAyudas";
 import { usePermissions } from "../../auth/hooks/usePermissions";
@@ -93,21 +94,11 @@ export function AyudasView() {
 
   return (
     <Stack gap="xl" className="anican-fade-in">
-      <Group justify="space-between" align="center">
-        <div>
-          <Title
-            order={1}
-            style={{
-              letterSpacing: -1,
-              color: "var(--anican-azul-oscuro)",
-            }}
-          >
-            Catálogo de Ayudas
-          </Title>
-          <Text c="dimmed">
-            Administra la categorizacion de las ayudas que ofrece la fundación
-          </Text>
-        </div>
+      <Group justify="space-between" align="center" wrap="wrap" gap="md">
+        <PageTitle
+          title="Catálogo de Ayudas"
+          description="Administra la categorización de las ayudas que ofrece la fundación"
+        />
         {canManageCatalogs && (
           <Button
             leftSection={<IconPlus size={16} />}

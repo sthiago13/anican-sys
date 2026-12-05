@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Stack, Title, Text, Grid, Divider, Card, Group, Center, Loader, SegmentedControl } from "@mantine/core";
+import { Stack, Title, Text, Grid, Divider, Card, Group, Center, Loader, SegmentedControl, Button as MantineButton } from "@mantine/core";
 import { IconActivity, IconHeartHandshake, IconCash, IconPresentationAnalytics, IconUserPlus } from "@tabler/icons-react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { StatCard } from "../../../components/UI/StatCard";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { PacienteTable } from "../../patients/components/PatientTable";
-import { Button } from "../../../components/UI/Button";
 import { usePatients } from "../../patients/hooks/usePatients";
 import { supabase } from "../../../config/supabase";
+import { formatUsd } from "../../../utils/currency";
 
 type DashboardPeriodo = "diario" | "semanal" | "mensual" | "anual";
 
@@ -61,7 +62,6 @@ const buildTrend = (actual: number, anterior: number, label: string) => {
 };
 
 export function DashboardView() {
-  const navigate = useNavigate();
   const [periodo, setPeriodo] = useState<DashboardPeriodo>("mensual");
 
   const { pacientes, diagnosticos, loading: loadingPatients, handleUpdateStatus, handleUpdatePaciente } = usePatients({
@@ -129,7 +129,7 @@ export function DashboardView() {
         <Stack align="center" gap="md">
           <Loader color="orange" size="xl" type="bars" />
           <Text size="sm" c="dimmed">
-            Cargando información...
+            Cargando información…
           </Text>
         </Stack>
       </Center>
@@ -138,19 +138,11 @@ export function DashboardView() {
 
   return (
     <Stack gap="xl" className="anican-fade-in">
-      <Group justify="space-between" align="center">
-        <div>
-          <Title
-            order={1}
-            style={{
-              letterSpacing: -1,
-              color: "var(--anican-azul-oscuro)",
-            }}
-          >
-            Panel de Control
-          </Title>
-          <Text c="dimmed">Resumen general del sistema</Text>
-        </div>
+      <Group justify="space-between" align="center" wrap="wrap" gap="md">
+        <PageTitle
+          title="Panel de Control"
+          description="Resumen general del sistema"
+        />
         <SegmentedControl
           value={periodo}
           onChange={(value) => {
@@ -182,10 +174,7 @@ export function DashboardView() {
         <Grid.Col span={{ base: 12, md: 4 }}>
           <StatCard
             title="Donaciones Recibidas"
-            value={`$ ${totalRecibidas.toLocaleString("es-ES", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}`}
+            value={formatUsd(totalRecibidas)}
             icon={<IconHeartHandshake size={48} />}
             color="blue"
             trend={trendRecibidas}
@@ -194,10 +183,7 @@ export function DashboardView() {
         <Grid.Col span={{ base: 12, md: 4 }}>
           <StatCard
             title="Donaciones Entregadas"
-            value={`$ ${totalEntregadas.toLocaleString("es-ES", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}`}
+            value={formatUsd(totalEntregadas)}
             icon={<IconCash size={48} />}
             color="green"
             trend={trendEntregadas}
@@ -237,14 +223,16 @@ export function DashboardView() {
                 </Text>
               </div>
             </Group>
-            <Button
+            <MantineButton
+              component={Link}
+              to="/registro"
+              variant="light"
               color="orange"
               fullWidth
               radius="md"
-              onClick={() => navigate("/registro")}
             >
               Ir a Registro
-            </Button>
+            </MantineButton>
           </Card>
         </Grid.Col>
 
@@ -277,14 +265,16 @@ export function DashboardView() {
                 </Text>
               </div>
             </Group>
-            <Button
+            <MantineButton
+              component={Link}
+              to="/donaciones"
+              variant="light"
               color="orange"
               fullWidth
               radius="md"
-              onClick={() => navigate("/donaciones")}
             >
               Ir a Donaciones
-            </Button>
+            </MantineButton>
           </Card>
         </Grid.Col>
 
@@ -317,32 +307,34 @@ export function DashboardView() {
                 </Text>
               </div>
             </Group>
-            <Button
+            <MantineButton
+              component={Link}
+              to="/reportes"
+              variant="light"
               color="orange"
               fullWidth
               radius="md"
-              onClick={() => navigate("/reportes")}
             >
               Ver Reportes
-            </Button>
+            </MantineButton>
           </Card>
         </Grid.Col>
       </Grid>
 
 
       <Card withBorder radius="md" p="lg" shadow="xs">
-        <Group justify="space-between" mb="md">
+        <Group justify="space-between" mb="md" wrap="wrap" gap="sm">
           <div>
-            <Title order={3} c="var(--anican-azul-oscuro)">
+            <Title order={2} size="h3" c="var(--anican-azul-oscuro)">
               Pacientes Recientes
             </Title>
             <Text size="sm" c="dimmed">
               Últimos pacientes registrados en el sistema
             </Text>
           </div>
-          <Button onClick={() => navigate("/pacientes")}>
+          <MantineButton component={Link} to="/pacientes" color="orange" radius="md">
             Ver Todos los Pacientes
-          </Button>
+          </MantineButton>
         </Group>
         <PacienteTable
           pacientes={pacientes.slice(0, 5)}

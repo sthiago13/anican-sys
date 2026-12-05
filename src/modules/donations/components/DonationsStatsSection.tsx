@@ -8,6 +8,7 @@ import {
 } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { StatCard } from "../../../components/UI/StatCard";
+import { formatUsd } from "../../../utils/currency";
 import { type PeriodoDonationStats } from "../utils/donationsUtils";
 
 interface DonationsStatsSectionProps {
@@ -57,10 +58,7 @@ export function DonationsStatsSection({
         <Grid.Col span={{ base: 12, sm: 6, md: canManageDonations ? 3 : 4 }}>
           <StatCard
             title="Total Financiado / Entregado"
-            value={`$ ${totalEntregadoMonetario.toLocaleString("es-ES", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}`}
+            value={formatUsd(totalEntregadoMonetario)}
             icon={<IconCash size={40} />}
             color="green"
           />
@@ -68,10 +66,7 @@ export function DonationsStatsSection({
         <Grid.Col span={{ base: 12, sm: 6, md: canManageDonations ? 3 : 4 }}>
           <StatCard
             title="Total Donado / Recibido"
-            value={`$ ${totalRecibidoMonetario.toLocaleString("es-ES", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}`}
+            value={formatUsd(totalRecibidoMonetario)}
             icon={<IconHeartHandshake size={40} />}
             color="blue"
           />
@@ -119,9 +114,9 @@ export function DonationsStatsSection({
                 styles={{
                   root: {
                     height: "auto",
-                    paddingTop: "6px",
-                    paddingBottom: "6px",
-                    boxShadow: "0 2px 6px rgba(12, 133, 153, 0.25)",
+                    paddingTop: "8px",
+                    paddingBottom: "8px",
+                    boxShadow: "var(--anican-shadow-sm)",
                   },
                 }}
               >
@@ -130,9 +125,9 @@ export function DonationsStatsSection({
                     Registrar Ingreso
                   </Text>
                   <Text
-                    size="10px"
+                    size="11px"
                     c="white"
-                    style={{ opacity: 0.85 }}
+                    style={{ opacity: 0.92 }}
                     lh={1.2}
                   >
                     Entrada de donación o insumo
@@ -148,9 +143,9 @@ export function DonationsStatsSection({
                 styles={{
                   root: {
                     height: "auto",
-                    paddingTop: "6px",
-                    paddingBottom: "6px",
-                    boxShadow: "0 2px 6px rgba(232, 115, 25, 0.25)",
+                    paddingTop: "8px",
+                    paddingBottom: "8px",
+                    boxShadow: "var(--anican-shadow-sm)",
                   },
                 }}
               >
@@ -159,9 +154,9 @@ export function DonationsStatsSection({
                     Registrar Entrega
                   </Text>
                   <Text
-                    size="10px"
+                    size="11px"
                     c="white"
-                    style={{ opacity: 0.85 }}
+                    style={{ opacity: 0.92 }}
                     lh={1.2}
                   >
                     Salida de ayuda a paciente
