@@ -36,7 +36,7 @@ export const DistributionChart: React.FC<DistributionChartProps> = ({
   }));
 
   return (
-    <Grid>
+    <Grid className="print-cols-2">
       {/* 1. Egresos por Categorías */}
       <Grid.Col span={{ base: 12, md: 6 }}>
         <Card
@@ -162,6 +162,7 @@ export const DistributionChart: React.FC<DistributionChartProps> = ({
               series={[{ name: "cantidad", color: "blue.6", label: "Unidades" }]}
               gridAxis="y"
               valueFormatter={(value) => `${value.toLocaleString("es-ES")} uds`}
+              barChartProps={{ margin: { top: 8, right: 24, left: 4, bottom: 8 } }}
             />
           ) : (
             <Group justify="center" align="center" style={{ height: 250 }}>

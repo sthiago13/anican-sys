@@ -1,5 +1,6 @@
 import {
   MantineProvider,
+  Modal,
   createTheme,
   type MantineColorsTuple,
 } from "@mantine/core";
@@ -33,6 +34,26 @@ const theme = createTheme({
   headings: {
     fontFamily:
       'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  },
+  components: {
+    Modal: Modal.extend({
+      defaultProps: {
+        overlayProps: { backgroundOpacity: 0.55 },
+        removeScrollProps: { removeScrollBar: false },
+        transitionProps: { transition: "fade", duration: 120 },
+      },
+      styles: {
+        overlay: {
+          transform: "translateZ(0)",
+          willChange: "opacity",
+          contain: "strict",
+        },
+        content: {
+          transform: "translateZ(0)",
+          contain: "layout style paint",
+        },
+      },
+    }),
   },
 });
 

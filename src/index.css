@@ -119,6 +119,15 @@ body, #root, main, aside, .mantine-Card-root, .mantine-Table-root, .mantine-Divi
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Blur estático en GPU sobre el fondo cuando hay un modal abierto (evita stutter de backdrop-filter por frame) */
+body:has(.mantine-Modal-overlay) #root {
+  filter: blur(2.5px);
+}
+
 body {
   margin: 0;
   background-color: var(--anican-bg);
@@ -416,8 +425,34 @@ html,
 /* =============================================
    Estilos de Impresión (PDF / Físico)
    ============================================= */
+.print-only {
+  display: none;
+}
+
+/* Solo en pantalla: pre-ajusta el ancho antes de window.print() para que Recharts re-mida al papel horizontal */
+@media screen {
+  .printable-report.is-printing {
+    width: min(1000px, 100%) !important;
+    max-width: 1000px !important;
+  }
+
+  .printable-report.is-printing .print-full-width {
+    flex-basis: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
 @media print {
-  /* Ocultar elementos administrativos, barra lateral y controles */
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  /* Ocultar elementos administrativos, barra lateral, tooltips y controles */
   .no-print,
   .anican-skip-link,
   .mantine-AppShell-header,
@@ -428,16 +463,27 @@ html,
   .mantine-Button-root,
   .mantine-DatePickerInput-root,
   .mantine-SegmentedControl-root,
-  .mantine-Divider-root {
+  .recharts-tooltip-wrapper,
+  .mantine-Divider-root:not(.print-divider) {
     display: none !important;
   }
 
-  /* Ajustar el layout principal para ocupar 100% de la página */
-  body, #root, main, .mantine-AppShell-main, .printable-report, aside + div {
+  /* Desactivar layout flex raíz en impresión (evita desajustes de ancho/paginación en Firefox) */
+  html,
+  body,
+  #root,
+  #root > div,
+  main,
+  .mantine-AppShell-main,
+  .printable-report,
+  .printable-report.is-printing,
+  aside + div {
+    display: block !important;
     background: #ffffff !important;
     color: #1e293b !important;
     width: 100% !important;
     max-width: 100% !important;
+    min-height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
@@ -447,7 +493,7 @@ html,
   /* Mostrar membrete institucional en impresión */
   .print-header {
     display: block !important;
-    margin-bottom: 2rem !important;
+    margin-bottom: 1.5rem !important;
   }
 
   .print-header > div {
@@ -459,6 +505,7 @@ html,
   .printable-report .mantine-Card-root {
     background-color: #ffffff !important;
     border: 1px solid #cbd5e1 !important;
+    overflow: visible !important;
   }
 
   .printable-report .mantine-Text-root[data-dimmed] {
@@ -478,12 +525,73 @@ html,
     print-color-adjust: exact !important;
   }
 
-  /* Control de saltos de página para evitar cortes en gráficos o secciones */
+  /* Columnas simétricas en hoja horizontal independientemente del breakpoint md (992px) */
+  .printable-report .print-cols-3 .mantine-Grid-col {
+    flex-basis: 33.3333% !important;
+    max-width: 33.3333% !important;
+  }
+
+  .printable-report .print-cols-2 > .mantine-Grid-inner > .mantine-Grid-col {
+    flex-basis: 50% !important;
+    max-width: 50% !important;
+  }
+
+  /* Escalar gráficas horizontales Recharts al ancho imprimible sin recortar (preservando DonutChart) */
+  .printable-report .mantine-AreaChart-root,
+  .printable-report .mantine-BarChart-root {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .printable-report .mantine-AreaChart-root .recharts-responsive-container,
+  .printable-report .mantine-BarChart-root .recharts-responsive-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .printable-report .mantine-AreaChart-root .recharts-responsive-container > div,
+  .printable-report .mantine-BarChart-root .recharts-responsive-container > div {
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  .printable-report .mantine-AreaChart-root .recharts-wrapper,
+  .printable-report .mantine-BarChart-root .recharts-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .printable-report .mantine-AreaChart-root svg.recharts-surface,
+  .printable-report .mantine-BarChart-root svg.recharts-surface {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    display: block !important;
+  }
+
+  .printable-report .recharts-legend-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .printable-report .print-full-width {
+    flex-basis: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Control de saltos de página para evitar títulos huérfanos y cortes en gráficos */
+  .printable-report > * + * {
+    margin-top: 1.25rem !important;
+  }
+
   .print-page-break {
     page-break-before: always !important;
     break-before: page !important;
-    margin-top: 2rem !important;
-    border-top: 1px solid #1a365d !important;
+    margin-top: 0 !important;
   }
 
   .mantine-Card-root,
@@ -493,9 +601,11 @@ html,
     break-inside: avoid !important;
   }
 
-  /* Ajustar tamaños de tipografías para impresión */
+  /* Evitar títulos huérfanos al final de la página */
   h1, h2, h3 {
     color: #1a365d !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 }
 
