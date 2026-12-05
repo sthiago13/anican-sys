@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useRef } from "react";
 import {
   Modal,
   Button as MantineButton,
@@ -16,6 +16,7 @@ import {
   Alert,
   Select,
 } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import {
   IconUpload,
   IconDownload,
@@ -29,7 +30,9 @@ import {
 } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { supabase } from "../../../config/supabase";
-import * as XLSX from "xlsx";
+import type { WorkSheet } from "xlsx";
+
+type XLSXModule = typeof import("xlsx");
 
 interface ImportModalProps {
   opened: boolean;
@@ -275,7 +278,10 @@ const resolveHeaderField = (rawHeader: unknown): keyof ExcelRow | undefined => {
   return HEADER_TO_FIELD[normalizedKey] ?? HEADER_TO_FIELD[headerStr.toLowerCase()];
 };
 
-const parseWorksheetRows = (worksheet: XLSX.WorkSheet): ExcelRow[] | null => {
+const parseWorksheetRows = (
+  worksheet: WorkSheet,
+  XLSX: XLSXModule,
+): ExcelRow[] | null => {
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
     header: 1,
     defval: "",
@@ -364,6 +370,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
   const [loadingText, setLoadingText] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const resetState = () => {
     setStep("upload");
@@ -386,7 +393,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   };
 
   // 1. Descargar Plantilla de Excel
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
+    const XLSX = await import("xlsx");
     const headers = [
       "Apellidos Paciente",
       "Nombres Paciente",
@@ -434,7 +442,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   };
 
   // Parsear Fecha de Excel o String
-  const parseExcelDate = (val: string | number | undefined): string => {
+  const parseExcelDate = (
+    val: string | number | undefined,
+    XLSX: XLSXModule,
+  ): string => {
     if (!val) return "";
 
     // Si viene como número de serie de Excel
@@ -482,19 +493,28 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
+        const XLSX = await import("xlsx");
         const data = new Uint8Array(e.target?.result as ArrayBuffer);
         const workbook = XLSX.read(data, { type: "array" });
         const firstSheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[firstSheetName];
-        const rows = parseWorksheetRows(worksheet);
+        const rows = parseWorksheetRows(worksheet, XLSX);
 
         if (rows === null) {
-          alert("No se encontraron encabezados válidos en la hoja de Excel.");
+          notifications.show({
+            title: "Encabezados inválidos",
+            message: "No se encontraron encabezados válidos en la hoja de Excel.",
+            color: "orange",
+          });
           return;
         }
 
         if (rows.length === 0) {
-          alert("No se encontraron registros debajo de los encabezados.");
+          notifications.show({
+            title: "Archivo vacío",
+            message: "No se encontraron registros debajo de los encabezados.",
+            color: "orange",
+          });
           return;
         }
 
@@ -507,7 +527,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           const apellidosPac = String(row.apellidos_paciente || "").trim();
           const diagnosticoPac = String(row.diagnostico_paciente || "").trim();
           const rawFechaNac = row.fecha_nacimiento_paciente;
-          const fechaNac = parseExcelDate(rawFechaNac);
+          const fechaNac = parseExcelDate(rawFechaNac, XLSX);
 
           if (!cedula) errors.push("Cédula de representante requerida.");
           if (!nombresRep) errors.push("Nombre de representante requerido.");
@@ -583,9 +603,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         setStep("preview");
       } catch (err) {
         console.error(err);
-        alert(
-          "Ocurrió un error leyendo el archivo Excel. Asegúrese de que sea un archivo válido.",
-        );
+        notifications.show({
+          title: "Error al leer archivo",
+          message:
+            "Ocurrió un error leyendo el archivo Excel. Asegúrese de que sea un archivo válido.",
+          color: "red",
+        });
       }
     };
     reader.readAsArrayBuffer(file);
@@ -595,7 +618,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const checkForConflicts = async () => {
     const validRecords = records.filter((r) => r.isValid);
     if (validRecords.length === 0) {
-      alert("No hay registros válidos para importar.");
+      notifications.show({
+        title: "Sin registros válidos",
+        message: "No hay registros válidos para importar.",
+        color: "orange",
+      });
       return;
     }
 
@@ -755,7 +782,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       }
     } catch (err) {
       console.error(err);
-      alert("Error verificando colisiones de registros en Supabase.");
+      notifications.show({
+        title: "Error de verificación",
+        message: "Error verificando colisiones de registros en Supabase.",
+        color: "red",
+      });
       setStep("preview");
     }
   };
@@ -954,7 +985,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       }
     } catch (err) {
       console.error(err);
-      alert("Ocurrió un error al guardar los datos en la base de datos.");
+      notifications.show({
+        title: "Error al importar",
+        message: "Ocurrió un error al guardar los datos en la base de datos.",
+        color: "red",
+      });
       setStep("preview");
     }
   };
@@ -1076,9 +1111,18 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           </Group>
 
           <div
+            role="button"
+            tabIndex={0}
+            aria-label="Seleccionar o arrastrar archivo Excel"
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
             style={{
               border: `2px dashed ${dragOver ? "var(--anican-naranja)" : "var(--anican-border)"}`,
               borderRadius: 12,
@@ -1086,16 +1130,16 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               textAlign: "center",
               cursor: "pointer",
               backgroundColor: dragOver
-                ? "rgba(247, 103, 7, 0.05)"
+                ? "var(--anican-naranja-light)"
                 : "transparent",
-              transition: "all 0.2s ease",
+              transition: "border-color 0.2s ease, background-color 0.2s ease",
             }}
             onClick={() => {
-              const fileInput = document.getElementById("excel-file-input");
-              fileInput?.click();
+              fileInputRef.current?.click();
             }}
           >
             <input
+              ref={fileInputRef}
               type="file"
               id="excel-file-input"
               accept=".xlsx, .xls"
@@ -1283,7 +1327,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                           <div style={{ flex: 1 }}>
                             <Text size="xs" c="dimmed">
                               Cédula:{" "}
-                              <strong style={{ color: "black" }}>
+                              <strong style={{ color: "var(--anican-text-heading)" }}>
                                 {c.cedula}
                               </strong>
                             </Text>

@@ -1,5 +1,3 @@
-import { utils, writeFile } from "xlsx";
-
 export interface ColumnDefinition<T> {
   header: string;
   accessor: (item: T) => string | number | boolean | null | undefined;
@@ -8,13 +6,15 @@ export interface ColumnDefinition<T> {
 /**
  * Exporta un arreglo de objetos a un archivo Excel (.xlsx) mapeando sus columnas.
  */
-export function exportToExcel<T>(
+export async function exportToExcel<T>(
   data: T[],
   columns: ColumnDefinition<T>[],
   filename: string,
   sheetName = "Datos"
-): void {
+): Promise<void> {
   if (data.length === 0) return;
+
+  const { utils, writeFile } = await import("xlsx");
 
   // Convertir arreglo de datos en formato AOA (Array of Arrays)
   const headers = columns.map((col) => col.header);

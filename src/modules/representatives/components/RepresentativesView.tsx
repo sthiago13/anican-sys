@@ -2,16 +2,18 @@ import { useState } from "react";
 import {
   Stack,
   Group,
-  Title,
   Text,
   Card,
   Center,
   Loader,
   Pagination,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
 import { IconAddressBook, IconUpload, IconUsers } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { ExportButton } from "../../../components/UI/ExportButton";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { SearchInput } from "../../../components/UI/SearchInput";
 import { RepresentativeTable } from "./RepresentativeTable";
 import { RepresentativeModal } from "./RepresentativeModal";
@@ -21,6 +23,7 @@ import { ImportModal } from "../../patients/components/ImportModal";
 import { FilterBar } from "../../../components/UI/FilterSystem/FilterBar";
 import { type FilterConfig } from "../../../components/UI/FilterSystem/types";
 import { exportToExcel, exportToCSV, type ColumnDefinition } from "../../../utils/exportUtils";
+import { getErrorMessage } from "../../../utils/error";
 import dayjs from "dayjs";
 
 const filterConfigs: FilterConfig[] = [
@@ -55,6 +58,7 @@ export function RepresentativesView() {
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery] = useDebouncedValue(searchQuery, 300);
   const [modalOpened, setModalOpened] = useState(false);
   const [selectedRep, setSelectedRep] = useState<Representante | null>(null);
   const [importModalOpened, setImportModalOpened] = useState(false);
@@ -85,7 +89,7 @@ export function RepresentativesView() {
   } = useRepresentatives({
     page,
     pageSize,
-    searchQuery,
+    searchQuery: debouncedSearchQuery,
     filters,
   });
 
@@ -93,14 +97,32 @@ export function RepresentativesView() {
     try {
       setExporting(true);
       const dataToExport = await fetchExportData();
+      if (dataToExport.length === 0) {
+        notifications.show({
+          title: "Sin datos para exportar",
+          message: "No hay representantes que coincidan con los filtros actuales.",
+          color: "orange",
+        });
+        return;
+      }
       const filename = `representantes_anican_${dayjs().format("YYYY-MM-DD")}`;
       if (format === "excel") {
-        exportToExcel(dataToExport, repExportColumns, filename, "Representantes");
+        await exportToExcel(dataToExport, repExportColumns, filename, "Representantes");
       } else {
         exportToCSV(dataToExport, repExportColumns, filename);
       }
+      notifications.show({
+        title: "Exportación lista",
+        message: `Se exportaron ${dataToExport.length} representantes a ${format === "excel" ? "Excel" : "CSV"}.`,
+        color: "teal",
+      });
     } catch (err) {
       console.error("Error al exportar representantes:", err);
+      notifications.show({
+        title: "Error al exportar",
+        message: getErrorMessage(err, "No se pudo generar el archivo de representantes."),
+        color: "red",
+      });
     } finally {
       setExporting(false);
     }
@@ -121,8 +143,18 @@ export function RepresentativesView() {
   ) => {
     if (selectedRep) {
       await handleUpdateRepresentative(selectedRep.id, repData);
+      notifications.show({
+        title: "Representante actualizado",
+        message: `Se actualizaron los datos de ${repData.nombres}.`,
+        color: "teal",
+      });
     } else {
       await handleCreateRepresentative(repData);
+      notifications.show({
+        title: "Representante registrado",
+        message: `${repData.nombres} fue registrado correctamente.`,
+        color: "teal",
+      });
     }
   };
 
@@ -141,23 +173,12 @@ export function RepresentativesView() {
 
   return (
     <Stack gap="xl" className="anican-fade-in">
-      <Group justify="space-between" align="center">
-        <div>
-          <Title
-            order={1}
-            style={{
-              letterSpacing: -1,
-              color: "var(--anican-azul-oscuro)",
-            }}
-          >
-            Directorio de Representantes
-          </Title>
-          <Text c="dimmed">
-            Consulta, busca y administra a los tutores legales de los pacientes
-            pediátricos
-          </Text>
-        </div>
-        <Group gap="sm">
+      <Group justify="space-between" align="center" wrap="wrap" gap="md">
+        <PageTitle
+          title="Directorio de Representantes"
+          description="Consulta, busca y administra a los tutores legales de los pacientes pediátricos"
+        />
+        <Group gap="sm" wrap="wrap">
           <ExportButton
             onExport={handleExport}
             loading={exporting}
@@ -181,21 +202,21 @@ export function RepresentativesView() {
       </Group>
 
       <Card withBorder radius="md" p="lg" shadow="xs">
-        <Group justify="space-between" mb="lg">
-          <Group style={{ flexGrow: 1, maxWidth: 350 }}>
+        <div className="anican-toolbar-row" style={{ marginBottom: 20 }}>
+          <div className="anican-toolbar-search">
             <SearchInput
               placeholder="Buscar por cédula o nombre..."
               onSearchChange={handleSearchChange}
               style={{ width: "100%" }}
             />
-          </Group>
+          </div>
           <FilterBar
             configs={filterConfigs}
             values={filters}
             initialValues={initialFilters}
             onChange={handleFiltersChange}
           />
-        </Group>
+        </div>
 
         <RepresentativeTable
           representantes={representantes}
