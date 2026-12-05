@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { MainLayout } from "../components/Layout/MainLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
+import { RoleProtectedRoute } from "./RoleProtectedRoute";
 import { LazyPage } from "./LazyPage";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import {
@@ -80,9 +81,11 @@ export const router = createBrowserRouter([
       {
         path: "caja",
         element: (
-          <LazyPage>
-            <CajaView />
-          </LazyPage>
+          <RoleProtectedRoute requiredPermission="canViewCaja">
+            <LazyPage>
+              <CajaView />
+            </LazyPage>
+          </RoleProtectedRoute>
         ),
       },
       {
@@ -112,9 +115,11 @@ export const router = createBrowserRouter([
       {
         path: "usuarios",
         element: (
-          <LazyPage>
-            <UsersView />
-          </LazyPage>
+          <RoleProtectedRoute requiredPermission="canManageUsers">
+            <LazyPage>
+              <UsersView />
+            </LazyPage>
+          </RoleProtectedRoute>
         ),
       },
       {
