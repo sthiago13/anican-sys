@@ -9,6 +9,7 @@ import {
   Box,
 } from "@mantine/core";
 import { IconUser, IconId, IconPhone, IconMapPin } from "@tabler/icons-react";
+import { ModalHeaderTitle } from "../../../components/UI/ModalHeaderTitle";
 import type { Representante } from "../types";
 
 interface RepresentanteInfoModalProps {
@@ -27,22 +28,12 @@ export const RepresentanteInfoModal: React.FC<RepresentanteInfoModalProps> = ({
       opened={opened}
       onClose={onClose}
       title={
-        <Group gap="xs">
-          <ThemeIcon color="orange" size="md" radius="md">
-            <IconUser size={18} />
-          </ThemeIcon>
-          <Text fw={700} size="lg" c="var(--anican-azul-oscuro)">
-            Ficha del Representante Legal
-          </Text>
-        </Group>
+        <ModalHeaderTitle
+          icon={<IconUser size={18} />}
+          title="Ficha del Representante Legal"
+        />
       }
-      centered
-      radius="md"
       size="md"
-      overlayProps={{
-        backgroundOpacity: 0.55,
-      }}
-      transitionProps={{ transition: "fade", duration: 200 }}
     >
       {representante && (
         <Stack gap="md" py="xs">

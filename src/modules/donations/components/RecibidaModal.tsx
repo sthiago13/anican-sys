@@ -440,15 +440,7 @@ export function RecibidaModal({
       opened={opened}
       onClose={onClose}
       title="Registrar Donación Recibida (Ingreso)"
-      centered
       size="xl"
-      radius="md"
-      styles={{
-        title: {
-          fontWeight: 700,
-          color: "var(--anican-azul-oscuro)",
-        },
-      }}
     >
       {opened && <RecibidaForm onClose={onClose} onSave={onSave} />}
     </Modal>

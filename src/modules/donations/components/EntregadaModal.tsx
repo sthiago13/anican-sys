@@ -584,15 +584,7 @@ export function EntregadaModal({
       opened={opened}
       onClose={onClose}
       title="Registrar Donación Entregada (Egreso)"
-      centered
       size="xl"
-      radius="md"
-      styles={{
-        title: {
-          fontWeight: 700,
-          color: "var(--anican-azul-oscuro)",
-        },
-      }}
     >
       {opened && <EntregadaForm onClose={onClose} onSave={onSave} />}
     </Modal>

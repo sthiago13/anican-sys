@@ -185,14 +185,6 @@ export function CreateUserModal({
       opened={opened}
       onClose={onClose}
       title="Nuevo Usuario / Voluntario"
-      centered
-      radius="md"
-      styles={{
-        title: {
-          fontWeight: 700,
-          color: "var(--anican-azul-oscuro)",
-        },
-      }}
     >
       {opened && <CreateUserForm onClose={onClose} onSave={onSave} />}
     </Modal>

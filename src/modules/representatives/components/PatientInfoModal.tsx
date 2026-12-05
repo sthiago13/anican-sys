@@ -18,6 +18,7 @@ import {
 } from "@tabler/icons-react";
 import type { Paciente } from "../../patients/types";
 import { formatDate } from "../../../utils/date";
+import { ModalHeaderTitle } from "../../../components/UI/ModalHeaderTitle";
 
 interface PacienteInfoModalProps {
   opened: boolean;
@@ -48,22 +49,12 @@ export const PacienteInfoModal: React.FC<PacienteInfoModalProps> = ({
       opened={opened}
       onClose={onClose}
       title={
-        <Group gap="xs">
-          <ThemeIcon color="orange" size="md" radius="md">
-            <IconHeartHandshake size={18} />
-          </ThemeIcon>
-          <Text fw={700} size="lg" c="var(--anican-azul-oscuro)">
-            Ficha Médica del Paciente
-          </Text>
-        </Group>
+        <ModalHeaderTitle
+          icon={<IconHeartHandshake size={18} />}
+          title="Ficha Médica del Paciente"
+        />
       }
-      centered
-      radius="md"
       size="md"
-      overlayProps={{
-        backgroundOpacity: 0.55,
-      }}
-      transitionProps={{ transition: "fade", duration: 200 }}
     >
       {paciente && (
         <Stack gap="md" py="xs">

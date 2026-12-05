@@ -97,14 +97,6 @@ export function UserRoleModal({
       opened={opened}
       onClose={onClose}
       title="Cambiar Rol de Usuario"
-      centered
-      radius="md"
-      styles={{
-        title: {
-          fontWeight: 700,
-          color: "var(--anican-azul-oscuro)",
-        },
-      }}
     >
       {opened && (
         <UserRoleForm

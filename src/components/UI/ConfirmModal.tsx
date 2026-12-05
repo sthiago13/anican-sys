@@ -25,8 +25,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   loading = false,
 }) => {
   return (
-    <Modal opened={opened} onClose={onClose} title={title} centered>
-      <Text size="sm" mb="xl">
+    <Modal opened={opened} onClose={onClose} title={title}>
+      <Text size="sm" mt="xs" mb="xl">
         {message}
       </Text>
       <Group justify="flex-end">

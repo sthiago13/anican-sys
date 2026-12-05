@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Stack, Text, Card, Group, Table, ActionIcon, Center, Loader, Badge, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconEdit, IconUserPlus } from "@tabler/icons-react";
+import { IconPencil, IconUserPlus } from "@tabler/icons-react";
 import { Navigate } from "react-router-dom";
 import { Button } from "../../../components/UI/Button";
 import { PageTitle } from "../../../components/UI/PageTitle";
@@ -164,7 +164,7 @@ export function UsersView() {
                                 }}
                                 disabled={esPropioPerfil}
                               >
-                                <IconEdit size={16} />
+                                <IconPencil size={16} stroke={1.5} />
                               </ActionIcon>
                             </Tooltip>
                           </Group>
