@@ -1,11 +1,33 @@
-import { MantineProvider, createTheme } from "@mantine/core";
+import {
+  MantineProvider,
+  createTheme,
+  type MantineColorsTuple,
+} from "@mantine/core";
+import { Notifications } from "@mantine/notifications";
 import { RouterProvider } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router } from "./routes";
 import { AuthProvider } from "./modules/auth/hooks/useAuth";
 
+const anicanOrange: MantineColorsTuple = [
+  "#fff4e6",
+  "#ffe8cc",
+  "#ffd8a8",
+  "#ffc078",
+  "#ffa94d",
+  "#f58b05",
+  "#b85600",
+  "#9a4500",
+  "#7c3700",
+  "#5e2900",
+];
+
 const theme = createTheme({
   primaryColor: "orange",
+  primaryShade: { light: 6, dark: 6 },
+  colors: {
+    orange: anicanOrange,
+  },
   fontFamily:
     'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   headings: {
@@ -28,6 +50,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <MantineProvider theme={theme} defaultColorScheme="auto">
+        <Notifications position="top-right" autoClose={4000} />
         <AuthProvider>
           <RouterProvider router={router} />
         </AuthProvider>

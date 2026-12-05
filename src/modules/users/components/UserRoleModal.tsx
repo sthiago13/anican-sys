@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Modal, Select, Stack, Text, Group } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { Button } from "../../../components/UI/Button";
+import { getErrorMessage } from "../../../utils/error";
 import { type Perfil } from "../../auth/hooks/useAuth";
 
 interface UserRoleModalProps {
@@ -27,8 +29,12 @@ function UserRoleForm({ usuario, onClose, onSave }: UserRoleFormProps) {
     try {
       await onSave(usuario.id, rol);
       onClose();
-    } catch {
-      alert("Error al actualizar el rol del usuario.");
+    } catch (err) {
+      notifications.show({
+        title: "Error al actualizar rol",
+        message: getErrorMessage(err, "No se pudo actualizar el rol del usuario."),
+        color: "red",
+      });
     } finally {
       setLoading(false);
     }

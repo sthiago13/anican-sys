@@ -7,7 +7,7 @@ export interface SearchInputProps extends Omit<TextInputProps, 'leftSection'> {
 }
 
 export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
-  ({ onSearchChange, onChange, placeholder = 'Buscar...', radius = 'md', ...props }, ref) => {
+  ({ onSearchChange, onChange, placeholder = 'Buscar…', radius = 'md', ...props }, ref) => {
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       if (onChange) {
         onChange(event);
@@ -21,6 +21,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
       <TextInput
         ref={ref}
         placeholder={placeholder}
+        aria-label={props['aria-label'] ?? (typeof props.label === 'string' ? undefined : placeholder)}
         radius={radius}
         leftSection={<IconSearch size={16} stroke={1.5} />}
         onChange={handleChange}
