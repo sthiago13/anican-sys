@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Modal,
@@ -17,10 +17,12 @@ import {
   Card,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
+import { useDebouncedValue } from "@mantine/hooks";
 import { IconAlertCircle } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { supabase } from "../../../config/supabase";
 import { normalizeDateInput, formatLocalDate } from "../../../utils/date";
+import { formatUsd } from "../../../utils/currency";
 import { getErrorMessage } from "../../../utils/error";
 import { COP_FALLBACK, useRates, VES_FALLBACK } from "../hooks/useRates";
 
@@ -62,6 +64,12 @@ function EntregadaForm({
   const [fecha, setFecha] = useState<Date | null>(() => new Date());
   const [destinatarioTipo, setDestinatarioTipo] = useState<string>("paciente");
   const [idPaciente, setIdPaciente] = useState<string | null>(null);
+  const [pacienteSearch, setPacienteSearch] = useState("");
+  const [debouncedPacienteSearch] = useDebouncedValue(pacienteSearch, 250);
+  const [selectedPacienteOption, setSelectedPacienteOption] = useState<{
+    value: string;
+    label: string;
+  } | null>(null);
   const [beneficiarioExterno, setBeneficiarioExterno] = useState("");
   const [idAyuda, setIdAyuda] = useState<string | null>(null);
   const [cantidad, setCantidad] = useState<number | string>(1);
@@ -75,14 +83,36 @@ function EntregadaForm({
   const [moneda, setMoneda] = useState<string | null>("USD");
   const [montoOriginal, setMontoOriginal] = useState<number | string>(0);
 
-  const { data: pacientes = [] } = useQuery({
-    queryKey: ["pacientes", "recent-select"],
+  const { data: pacientes = [], isFetching: loadingPacientes } = useQuery({
+    queryKey: ["pacientes", "select-search", debouncedPacienteSearch],
     queryFn: async () => {
-      const { data, error: fetchErr } = await supabase
+      const trimmed = debouncedPacienteSearch.trim();
+      let query = supabase
         .from("pacientes")
         .select("id, nombres, apellidos")
-        .order("created_at", { ascending: false })
-        .limit(5);
+        .order("apellidos", { ascending: true })
+        .limit(50);
+
+      if (trimmed) {
+        const tokens = trimmed.split(/\s+/).filter(Boolean);
+        const firstToken = tokens[0].replace(/[,()]/g, "");
+        if (firstToken) {
+          query = query.or(
+            `nombres.ilike.%${firstToken}%,apellidos.ilike.%${firstToken}%`,
+          );
+        }
+        const { data, error: fetchErr } = await query;
+        if (fetchErr) throw fetchErr;
+        const list = (data || []) as PacienteSelectOption[];
+        if (tokens.length <= 1) return list;
+        const lowerTokens = tokens.map((t) => t.toLowerCase());
+        return list.filter((p) => {
+          const fullName = `${p.nombres} ${p.apellidos}`.toLowerCase();
+          return lowerTokens.every((tok) => fullName.includes(tok));
+        });
+      }
+
+      const { data, error: fetchErr } = await query;
       if (fetchErr) throw fetchErr;
       return (data || []) as PacienteSelectOption[];
     },
@@ -200,10 +230,19 @@ function EntregadaForm({
     }
   };
 
-  const pacienteOptions = pacientes.map((p) => ({
-    value: p.id,
-    label: `${p.nombres} ${p.apellidos}`,
-  }));
+  const pacienteOptions = useMemo(() => {
+    const mapped = pacientes.map((p) => ({
+      value: p.id,
+      label: `${p.nombres} ${p.apellidos}`,
+    }));
+    if (
+      selectedPacienteOption &&
+      !mapped.some((opt) => opt.value === selectedPacienteOption.value)
+    ) {
+      return [selectedPacienteOption, ...mapped];
+    }
+    return mapped;
+  }, [pacientes, selectedPacienteOption]);
 
   const ayudaOptions = catalogoAyudas.map((a) => ({
     value: a.id,
@@ -274,12 +313,31 @@ function EntregadaForm({
               {destinatarioTipo === "paciente" ? (
                 <Select
                   label="Paciente Beneficiario"
-                  placeholder="Buscar paciente..."
+                  placeholder="Buscar paciente por nombre o apellido…"
                   required
                   searchable
+                  clearable
                   data={pacienteOptions}
                   value={idPaciente}
-                  onChange={(value) => setIdPaciente(value)}
+                  searchValue={pacienteSearch}
+                  onSearchChange={setPacienteSearch}
+                  filter={({ options }) => options}
+                  nothingFoundMessage={
+                    loadingPacientes
+                      ? "Buscando pacientes…"
+                      : "No se encontraron pacientes"
+                  }
+                  onChange={(value) => {
+                    setIdPaciente(value);
+                    if (!value) {
+                      setSelectedPacienteOption(null);
+                      return;
+                    }
+                    const found = pacienteOptions.find(
+                      (opt) => opt.value === value,
+                    );
+                    if (found) setSelectedPacienteOption(found);
+                  }}
                   styles={{
                     label: {
                       fontWeight: 600,
@@ -447,13 +505,13 @@ function EntregadaForm({
                       {moneda !== "USD" && (
                         <Text size="xs" c="dimmed" fw={600} ta="right">
                           Equivalente contable:{" "}
-                          <strong style={{ color: "var(--anican-naranja)" }}>
-                            ${" "}
-                            {equivalenciaUsdCalculada.toLocaleString("es-ES", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}{" "}
-                            USD
+                          <strong
+                            style={{
+                              color: "var(--anican-naranja-text)",
+                              fontVariantNumeric: "tabular-nums",
+                            }}
+                          >
+                            {formatUsd(equivalenciaUsdCalculada, { withCode: true })}
                           </strong>
                         </Text>
                       )}

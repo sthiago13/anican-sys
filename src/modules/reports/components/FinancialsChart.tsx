@@ -157,8 +157,8 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
       }}
     >
       <Stack gap="md" mb="lg">
-        <Group justify="space-between" align="center" wrap="wrap">
-          <div>
+        <div className="anican-toolbar-row">
+          <div style={{ flexShrink: 0 }}>
             <Group gap="xs">
               <IconTrendingUp
                 size={22}
@@ -195,7 +195,7 @@ export const FinancialsChart: React.FC<FinancialsChartProps> = ({
               }
             />
           </div>
-        </Group>
+        </div>
       </Stack>
 
       {hasData ? (

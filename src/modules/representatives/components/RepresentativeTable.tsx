@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Table, Group, Text, Tooltip, Badge } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { IconButton } from "../../../components/UI/IconButton";
 import { ConfirmModal } from "../../../components/UI/ConfirmModal";
@@ -7,6 +8,7 @@ import { PacienteInfoModal } from "./PatientInfoModal";
 import { type Representante } from "../types";
 import { type Paciente } from "../../patients/types";
 import { usePermissions } from "../../auth/hooks/usePermissions";
+import { getErrorMessage } from "../../../utils/error";
 
 export interface RepresentativeTableProps {
   representantes: Representante[];
@@ -41,8 +43,18 @@ export const RepresentativeTable: React.FC<RepresentativeTableProps> = ({
       await onDelete(selectedRepId);
       setDeleteModalOpened(false);
       setSelectedRepId(null);
+      notifications.show({
+        title: "Representante eliminado",
+        message: "El representante se eliminó correctamente.",
+        color: "teal",
+      });
     } catch (err) {
       console.error("Error al eliminar representante:", err);
+      notifications.show({
+        title: "No se pudo eliminar",
+        message: getErrorMessage(err, "Ocurrió un error al eliminar el representante."),
+        color: "red",
+      });
     } finally {
       setDeleting(false);
     }
@@ -80,11 +92,14 @@ export const RepresentativeTable: React.FC<RepresentativeTableProps> = ({
               {rep.pacientes?.map((paciente) => (
                 <Badge
                   key={paciente.id}
+                  component="button"
+                  type="button"
                   variant="light"
                   color="orange"
                   size="sm"
                   radius="sm"
                   className="anican-clickable-badge"
+                  aria-label={`Ver información del paciente ${paciente.nombres} ${paciente.apellidos}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedPacienteInfo(paciente as Paciente);
@@ -104,17 +119,16 @@ export const RepresentativeTable: React.FC<RepresentativeTableProps> = ({
         <Table.Td>
           <Group gap={8} justify="flex-end">
             <Tooltip label="Editar Representante">
-              <div>
-                <IconButton
-                  icon={<IconPencil size={16} stroke={1.5} />}
-                  color="blue"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit(rep);
-                  }}
-                  disabled={loading}
-                />
-              </div>
+              <IconButton
+                icon={<IconPencil size={16} stroke={1.5} />}
+                color="blue"
+                aria-label={`Editar representante ${rep.nombres}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit(rep);
+                }}
+                disabled={loading}
+              />
             </Tooltip>
             {canDeleteRepresentatives && (
               <Tooltip
@@ -124,17 +138,16 @@ export const RepresentativeTable: React.FC<RepresentativeTableProps> = ({
                     : "Eliminar Representante"
                 }
               >
-                <div>
-                  <IconButton
-                    icon={<IconTrash size={16} stroke={1.5} />}
-                    color="red"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteClick(rep.id);
-                    }}
-                    disabled={tienePacientes || loading}
-                  />
-                </div>
+                <IconButton
+                  icon={<IconTrash size={16} stroke={1.5} />}
+                  color="red"
+                  aria-label={`Eliminar representante ${rep.nombres}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteClick(rep.id);
+                  }}
+                  disabled={tienePacientes || loading}
+                />
               </Tooltip>
             )}
           </Group>

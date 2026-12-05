@@ -147,7 +147,7 @@ function RepresentativeForm({
         />
 
         {errors.submit && (
-          <Text color="red" size="sm" fw={500}>
+          <Text c="red" size="sm" fw={500} role="alert">
             {errors.submit}
           </Text>
         )}

@@ -27,6 +27,7 @@ import {
   IconUser,
   IconFileText,
 } from "@tabler/icons-react";
+import { formatAmountNumber, formatUsd } from "../../../utils/currency";
 import {
   type DestinoDonacionPublico,
   type DonacionPendiente,
@@ -233,8 +234,12 @@ export const VerificarPendienteModal: React.FC<VerificarPendienteModalProps> = (
                     {donacion.moneda || "USD"}
                   </Badge>
                   {donacion.monto_original != null && (
-                    <Text size="sm" fw={600}>
-                      {donacion.monto_original.toLocaleString("es-VE", { minimumFractionDigits: 2 })}
+                    <Text
+                      size="sm"
+                      fw={600}
+                      style={{ fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {formatAmountNumber(donacion.monto_original)}
                     </Text>
                   )}
                 </Group>
@@ -249,8 +254,13 @@ export const VerificarPendienteModal: React.FC<VerificarPendienteModalProps> = (
                 {donacion.monto_equivalente_usd != null && (
                   <Group gap="xs">
                     <Text fw={600} size="sm" c="dimmed">Equivalente USD:</Text>
-                    <Text fw={800} size="md" c="teal">
-                      ${donacion.monto_equivalente_usd.toLocaleString("en-US", { minimumFractionDigits: 2 })} USD
+                    <Text
+                      fw={800}
+                      size="md"
+                      c="teal"
+                      style={{ fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {formatUsd(donacion.monto_equivalente_usd, { withCode: true })}
                     </Text>
                   </Group>
                 )}

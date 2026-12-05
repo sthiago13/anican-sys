@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Table, Badge, Group, Text, Tooltip } from "@mantine/core";
 import { IconPencil, IconActivity } from "@tabler/icons-react";
 import { IconButton } from "../../../components/UI/IconButton";
+import { ConfirmModal } from "../../../components/UI/ConfirmModal";
 import { RepresentanteInfoModal } from "./RepresentanteInfoModal";
 import { EditPatientModal } from "./EditPatientModal";
 import { type Paciente, type Representante, type Diagnostico } from "../types";
@@ -48,10 +49,35 @@ export const PacienteTable: React.FC<PacienteTableProps> = ({
     null,
   );
   const [modalOpened, setModalOpened] = useState(false);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    paciente: Paciente;
+    nuevoEstado: Paciente["estado"];
+  } | null>(null);
 
   const handleEditPaciente = (paciente: Paciente) => {
     setSelectedPaciente(paciente);
     setEditModalOpened(true);
+  };
+
+  const handleRequestStatusChange = (
+    paciente: Paciente,
+    nuevoEstado: Paciente["estado"],
+  ) => {
+    if (nuevoEstado === paciente.estado || !onUpdateStatus) return;
+    if (nuevoEstado === "Fallecido" || nuevoEstado === "Inactivo") {
+      setPendingStatusChange({ paciente, nuevoEstado });
+      return;
+    }
+    onUpdateStatus(paciente.id, nuevoEstado);
+  };
+
+  const handleConfirmStatusChange = () => {
+    if (!pendingStatusChange || !onUpdateStatus) return;
+    onUpdateStatus(
+      pendingStatusChange.paciente.id,
+      pendingStatusChange.nuevoEstado,
+    );
+    setPendingStatusChange(null);
   };
 
   const selectedRepresentante = selectedPaciente?.representante || null;
@@ -110,11 +136,14 @@ export const PacienteTable: React.FC<PacienteTableProps> = ({
         <Table.Td>
           {rep ? (
             <Badge
+              component="button"
+              type="button"
               variant="light"
               color="orange"
               size="sm"
               radius="sm"
               className="anican-clickable-badge"
+              aria-label={`Ver información del representante ${paciente.representante_nombre}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedRepInfo(rep);
@@ -132,16 +161,15 @@ export const PacienteTable: React.FC<PacienteTableProps> = ({
         <Table.Td>
           <Group gap={8} justify="flex-end">
             <Tooltip label="Editar Paciente">
-              <div>
-                <IconButton
-                  icon={<IconPencil size={16} stroke={1.5} />}
-                  color="blue"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleEditPaciente(paciente);
-                  }}
-                />
-              </div>
+              <IconButton
+                icon={<IconPencil size={16} stroke={1.5} />}
+                color="blue"
+                aria-label={`Editar paciente ${paciente.nombres} ${paciente.apellidos}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEditPaciente(paciente);
+                }}
+              />
             </Tooltip>
             <Tooltip label="Cambiar Estado">
               <div>
@@ -149,6 +177,7 @@ export const PacienteTable: React.FC<PacienteTableProps> = ({
                   icon={<IconActivity size={16} stroke={1.5} />}
                   buttonType={IconButton}
                   label="Estado"
+                  ariaLabel={`Cambiar estado de ${paciente.nombres} ${paciente.apellidos}`}
                   options={[
                     { value: "Activo", label: "Activo" },
                     { value: "Inactivo", label: "Inactivo" },
@@ -156,8 +185,10 @@ export const PacienteTable: React.FC<PacienteTableProps> = ({
                   ]}
                   selectedValue={paciente.estado}
                   onSelect={(value) =>
-                    onUpdateStatus &&
-                    onUpdateStatus(paciente.id, value as Paciente["estado"])
+                    handleRequestStatusChange(
+                      paciente,
+                      value as Paciente["estado"],
+                    )
                   }
                 />
               </div>
@@ -212,6 +243,21 @@ export const PacienteTable: React.FC<PacienteTableProps> = ({
         opened={modalOpened}
         onClose={() => setModalOpened(false)}
         representante={selectedRepInfo}
+      />
+      <ConfirmModal
+        opened={pendingStatusChange !== null}
+        onClose={() => setPendingStatusChange(null)}
+        onConfirm={handleConfirmStatusChange}
+        title="Confirmar cambio de estado"
+        message={
+          pendingStatusChange
+            ? `¿Estás seguro de que deseas cambiar el estado de ${pendingStatusChange.paciente.nombres} ${pendingStatusChange.paciente.apellidos} a "${pendingStatusChange.nuevoEstado}"?`
+            : ""
+        }
+        confirmLabel={`Marcar como ${pendingStatusChange?.nuevoEstado ?? ""}`}
+        confirmColor={
+          pendingStatusChange?.nuevoEstado === "Fallecido" ? "red" : "orange"
+        }
       />
     </div>
   );

@@ -1,5 +1,7 @@
 import { useState, useMemo, type CSSProperties } from "react";
-import { Stack, Title, Text, Card, Group, Tabs, Badge } from "@mantine/core";
+import { Stack, Card, Group, Tabs, Badge } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
 import {
   IconCash,
   IconHeartHandshake,
@@ -10,6 +12,7 @@ import {
   IconBuildingBank,
 } from "@tabler/icons-react";
 import { ExportButton } from "../../../components/UI/ExportButton";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { useDonations } from "../hooks/useDonations";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { RecibidaModal } from "./RecibidaModal";
@@ -27,6 +30,7 @@ import {
   type DonacionPendiente,
 } from "../types";
 import { exportToExcel, exportToCSV } from "../../../utils/exportUtils";
+import { getErrorMessage } from "../../../utils/error";
 import {
   entregadasExportColumns,
   recibidasExportColumns,
@@ -76,12 +80,12 @@ function getDonationTabStyle(isActive: boolean): CSSProperties {
     fontSize: "14px",
     padding: "10px 20px",
     backgroundColor: isActive ? "var(--anican-naranja-light)" : "transparent",
-    color: isActive ? "var(--anican-naranja)" : "var(--anican-text-dimmed)",
+    color: isActive ? "var(--anican-naranja-text)" : "var(--anican-text-dimmed)",
     borderBottom: isActive
       ? "3px solid var(--anican-naranja)"
       : "3px solid transparent",
     borderRadius: "8px 8px 0 0",
-    transition: "none",
+    transition: "background-color 0.15s ease, color 0.15s ease",
     marginBottom: "-2px",
   };
 }
@@ -96,6 +100,9 @@ export function DonationsView() {
   const [searchRecibidas, setSearchRecibidas] = useState("");
   const [searchEntregadas, setSearchEntregadas] = useState("");
   const [searchPendientes, setSearchPendientes] = useState("");
+  const [debouncedSearchRecibidas] = useDebouncedValue(searchRecibidas, 300);
+  const [debouncedSearchEntregadas] = useDebouncedValue(searchEntregadas, 300);
+  const [debouncedSearchPendientes] = useDebouncedValue(searchPendientes, 300);
 
   const [filtersRecibidas, setFiltersRecibidas] = useState<RecibidasFilters>(
     initialFiltersRecibidas,
@@ -149,18 +156,80 @@ export function DonationsView() {
     pageEntregadas,
     pagePendientes,
     pageSize,
-    searchRecibidas,
-    searchEntregadas,
-    searchPendientes,
+    searchRecibidas: debouncedSearchRecibidas,
+    searchEntregadas: debouncedSearchEntregadas,
+    searchPendientes: debouncedSearchPendientes,
     filtersRecibidas,
     filtersEntregadas,
     filtersPendientes,
   });
 
+  const handleSaveRecibidaWithFeedback: typeof handleSaveRecibida = async (
+    ...args
+  ) => {
+    await handleSaveRecibida(...args);
+    notifications.show({
+      title: "Ingreso registrado",
+      message: "La donación recibida se registró correctamente.",
+      color: "teal",
+    });
+  };
+
+  const handleSaveEntregadaWithFeedback: typeof handleSaveEntregada = async (
+    ...args
+  ) => {
+    await handleSaveEntregada(...args);
+    notifications.show({
+      title: "Entrega registrada",
+      message: "La ayuda entregada se registró correctamente.",
+      color: "teal",
+    });
+  };
+
+  const handleAprobarPendienteWithFeedback: typeof handleAprobarPendiente =
+    async (id) => {
+      await handleAprobarPendiente(id);
+      notifications.show({
+        title: "Donación aprobada",
+        message: "La donación web fue aprobada e ingresada.",
+        color: "teal",
+      });
+    };
+
+  const handleRechazarPendienteWithFeedback: typeof handleRechazarPendiente =
+    async (id, motivo) => {
+      await handleRechazarPendiente(id, motivo);
+      notifications.show({
+        title: "Donación rechazada",
+        message: "La donación pendiente fue marcada como rechazada.",
+        color: "orange",
+      });
+    };
+
+  const handleEditarPendienteWithFeedback: typeof handleEditarPendiente = async (
+    id,
+    edicion,
+  ) => {
+    await handleEditarPendiente(id, edicion);
+    notifications.show({
+      title: "Donación actualizada",
+      message: "Se guardaron los cambios de la donación pendiente.",
+      color: "teal",
+    });
+  };
+
   const handleExportRecibidas = async (format: "excel" | "csv") => {
     try {
       setExportingRecibidas(true);
       const dataToExport = await fetchExportRecibidas();
+      if (dataToExport.length === 0) {
+        notifications.show({
+          title: "Sin datos para exportar",
+          message: "No hay ingresos que coincidan con los filtros actuales.",
+          color: "orange",
+        });
+        return;
+      }
       const filename = `donaciones_recibidas_${dayjs().format("YYYY-MM-DD")}`;
       if (format === "excel") {
         await exportToExcel(
@@ -172,8 +241,18 @@ export function DonationsView() {
       } else {
         exportToCSV(dataToExport, recibidasExportColumns, filename);
       }
+      notifications.show({
+        title: "Exportación lista",
+        message: `Se exportaron ${dataToExport.length} ingresos a ${format === "excel" ? "Excel" : "CSV"}.`,
+        color: "teal",
+      });
     } catch (err) {
       console.error("Error al exportar donaciones recibidas:", err);
+      notifications.show({
+        title: "Error al exportar",
+        message: getErrorMessage(err, "No se pudo exportar los ingresos."),
+        color: "red",
+      });
     } finally {
       setExportingRecibidas(false);
     }
@@ -183,6 +262,14 @@ export function DonationsView() {
     try {
       setExportingEntregadas(true);
       const dataToExport = await fetchExportEntregadas();
+      if (dataToExport.length === 0) {
+        notifications.show({
+          title: "Sin datos para exportar",
+          message: "No hay egresos que coincidan con los filtros actuales.",
+          color: "orange",
+        });
+        return;
+      }
       const filename = `ayudas_entregadas_${dayjs().format("YYYY-MM-DD")}`;
       if (format === "excel") {
         await exportToExcel(
@@ -194,8 +281,18 @@ export function DonationsView() {
       } else {
         exportToCSV(dataToExport, entregadasExportColumns, filename);
       }
+      notifications.show({
+        title: "Exportación lista",
+        message: `Se exportaron ${dataToExport.length} entregas a ${format === "excel" ? "Excel" : "CSV"}.`,
+        color: "teal",
+      });
     } catch (err) {
       console.error("Error al exportar ayudas entregadas:", err);
+      notifications.show({
+        title: "Error al exportar",
+        message: getErrorMessage(err, "No se pudo exportar las entregas."),
+        color: "red",
+      });
     } finally {
       setExportingEntregadas(false);
     }
@@ -273,22 +370,11 @@ export function DonationsView() {
 
   return (
     <Stack gap="xl" className="anican-fade-in">
-      <Group justify="space-between" align="center">
-        <div>
-          <Title
-            order={1}
-            style={{
-              letterSpacing: -1,
-              color: "var(--anican-azul-oscuro)",
-            }}
-          >
-            Registro de Donaciones
-          </Title>
-          <Text c="dimmed">
-            Visualiza y administra los aportes recibidos e insumos entregados
-            por la Fundación Anican
-          </Text>
-        </div>
+      <Group justify="space-between" align="center" wrap="wrap" gap="md">
+        <PageTitle
+          title="Registro de Donaciones"
+          description="Visualiza y administra los aportes recibidos e insumos entregados por la Fundación Anican"
+        />
         {resolvedActiveTab !== "pendientes" && (
           <ExportButton
             onExport={
@@ -435,13 +521,13 @@ export function DonationsView() {
           <RecibidaModal
             opened={recibidaModalOpened}
             onClose={() => setRecibidaModalOpened(false)}
-            onSave={handleSaveRecibida}
+            onSave={handleSaveRecibidaWithFeedback}
           />
 
           <EntregadaModal
             opened={entregadaModalOpened}
             onClose={() => setEntregadaModalOpened(false)}
-            onSave={handleSaveEntregada}
+            onSave={handleSaveEntregadaWithFeedback}
           />
         </>
       )}
@@ -455,9 +541,9 @@ export function DonationsView() {
             setSelectedPendiente(null);
           }}
           donacion={selectedPendiente}
-          onAprobar={handleAprobarPendiente}
-          onRechazar={handleRechazarPendiente}
-          onEditar={handleEditarPendiente}
+          onAprobar={handleAprobarPendienteWithFeedback}
+          onRechazar={handleRechazarPendienteWithFeedback}
+          onEditar={handleEditarPendienteWithFeedback}
           destinos={destinosDonacion}
         />
       )}

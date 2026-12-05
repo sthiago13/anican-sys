@@ -3,19 +3,21 @@
    Fundación contra el Cáncer Infantil
    ============================================= */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
 :root {
+  color-scheme: light;
+
   /* Paleta Institucional Anican f58b05*/
   --anican-naranja: #f58b05;
   --anican-naranja-hover: #e07e00;
+  --anican-naranja-action: #b85600;
+  --anican-naranja-action-hover: #9a4500;
+  --anican-naranja-text: #b85600;
   --anican-naranja-light: rgba(245, 139, 5, 0.1);
   --anican-azul-claro: #7fbbdd;
   --anican-azul-claro-light: rgba(127, 187, 221, 0.12);
   --anican-azul-oscuro: #1a365d;
   --anican-azul-bg: #2b4c7e;
   --anican-amarillo: #ffc22f;
-  --anican-amarillo-light: rgba(255, 194, 47, 0.12);
   --anican-teal: #0c8599;
   --anican-success-gradient: linear-gradient(135deg, #38a169, #48bb78);
   --anican-text-on-brand: #ffffff;
@@ -27,7 +29,7 @@
   --anican-border: #e2e8f0;
   --anican-text: #4a5568;
   --anican-text-heading: #1a365d;
-  --anican-text-muted: #a0aec0;
+  --anican-text-muted: #64748b;
   --anican-text-dimmed: #666666;
 
   /* Variables semánticas de Tablas */
@@ -62,12 +64,17 @@
 }
 
 [data-mantine-color-scheme="dark"] {
+  color-scheme: dark;
+
   /* Paleta Institucional Anican (Adaptada para mayor contraste sobre fondo oscuro) */
   --anican-azul-claro: #90caf9;
   --anican-azul-claro-light: rgba(144, 202, 249, 0.15);
   --anican-azul-oscuro: #e3f2fd;
   --anican-azul-bg: #1a365d;
   --anican-teal: #3bc9db;
+  --anican-naranja-action: #b85600;
+  --anican-naranja-action-hover: #9a4500;
+  --anican-naranja-text: #ffa94d;
   --anican-success-gradient: linear-gradient(135deg, #2f855a, #38a169);
   --anican-text-on-brand: #ffffff;
 
@@ -78,10 +85,9 @@
   --anican-border: #2d3035;
   --anican-text: #c1c2c5;
   --anican-text-heading: #f8f9fa;
-  --anican-text-muted: #7d8084;
+  --anican-text-muted: #9ca3af;
   --anican-text-dimmed: #a6a7ab;
   --anican-naranja-light: rgba(245, 139, 5, 0.15);
-  --anican-amarillo-light: rgba(255, 194, 47, 0.15);
 
   /* Variables semánticas de Tablas (Modo Oscuro) */
   --anican-table-th-bg: rgba(255, 255, 255, 0.05);
@@ -174,22 +180,37 @@ p {
   background-color: var(--anican-naranja);
 }
 
-/* Smooth scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
+/* Scrollbar estandarizada */
+:root {
+  --anican-scrollbar-thumb: var(--anican-text-muted);
+  --anican-scrollbar-track: transparent;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+html,
+.anican-table-container {
+  scrollbar-width: thin;
+  scrollbar-color: var(--anican-scrollbar-thumb) var(--anican-scrollbar-track);
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--anican-border);
-  border-radius: 3px;
-}
+@supports not (scrollbar-color: auto) {
+  html,
+  .anican-table-container {
+    scrollbar-width: auto;
+  }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--anican-text-muted);
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--anican-scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--anican-scrollbar-thumb);
+    border-radius: 4px;
+  }
 }
 
 /* Animations */
@@ -216,15 +237,14 @@ p {
   overflow-x: auto;
   width: 100%;
   border-radius: var(--mantine-radius-md, 8px);
-  border: 1px solid var(--anican-border);
+  border: 1px solid var(--anican-table-container-border) !important;
   background-color: var(--anican-bg-card);
   transition: border-color 0.25s ease, background-color 0.25s ease;
 }
 
-/* Transiciones y respuesta táctil en filas */
+/* Transiciones en filas */
 .mantine-Table-tr {
   transition: background-color 0.15s ease, color 0.15s ease;
-  cursor: pointer;
 }
 
 /* Encabezados de tabla */
@@ -247,12 +267,6 @@ p {
   border-bottom: 1px solid var(--anican-table-td-border) !important;
 }
 
-.anican-table-container {
-  border: 1px solid var(--anican-table-container-border) !important;
-  border-radius: 8px;
-  overflow-x: auto;
-}
-
 /* Hover de filas */
 .mantine-Table-tbody .mantine-Table-tr:hover,
 .mantine-Table-tr[data-hovered] {
@@ -265,11 +279,36 @@ p {
   box-shadow: inset 3px 0 0 var(--anican-naranja) !important;
 }
 
-/* Badges interactivos en tablas */
+/* Badges interactivos en tablas (accesibles como <button>) */
 .anican-clickable-badge {
+  appearance: none;
+  font: inherit;
   cursor: pointer;
   border: 1px solid transparent;
   transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+/* Skip link de accesibilidad */
+.anican-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 9999;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background-color: var(--anican-azul-oscuro);
+  color: var(--anican-text-on-brand);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-decoration: none;
+  box-shadow: var(--anican-shadow-md);
+  transition: top 0.15s ease;
+}
+
+.anican-skip-link:focus-visible {
+  top: 16px;
+  outline: 3px solid var(--anican-naranja);
+  outline-offset: 2px;
 }
 
 .anican-clickable-badge:hover {
@@ -351,14 +390,14 @@ p {
 }
 
 .mantine-Tabs-tab[data-active] {
-  color: var(--anican-naranja) !important;
+  color: var(--anican-naranja-text) !important;
   border-bottom: 2px solid var(--anican-naranja) !important;
   font-weight: 700;
   background-color: transparent;
 }
 
 .mantine-Tabs-tab[data-active] .mantine-Tabs-tabSection {
-  color: var(--anican-naranja) !important;
+  color: var(--anican-naranja-text) !important;
 }
 
 [data-mantine-color-scheme="dark"] .mantine-Tabs-tab {
@@ -371,7 +410,7 @@ p {
 }
 
 [data-mantine-color-scheme="dark"] .mantine-Tabs-tab[data-active] {
-  color: var(--anican-naranja) !important;
+  color: var(--anican-naranja-text) !important;
   border-bottom-color: var(--anican-naranja) !important;
 }
 
@@ -415,6 +454,9 @@ p {
 
   /* Ocultar elementos administrativos, barra lateral, tooltips y controles */
   .no-print,
+  .anican-skip-link,
+  .mantine-AppShell-header,
+  .mantine-AppShell-navbar,
   aside,
   nav,
   button,
@@ -586,6 +628,110 @@ div[class*="tooltipValue"],
 span[class*="tooltipValue"] {
   white-space: nowrap !important;
   min-width: max-content !important;
+}
+
+/* =============================================
+   Barra de herramientas y FilterBar deslizable en línea
+   ============================================= */
+.anican-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 0;
+}
+
+.anican-toolbar-search {
+  flex: 0 1 340px;
+  min-width: 180px;
+}
+
+.anican-filterbar-drawer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 0%;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateX(10px);
+  transition:
+    max-width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.28s ease;
+}
+
+.anican-filterbar-drawer[data-expanded="true"] {
+  max-width: 100%;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.anican-filterbar-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+@supports not (scrollbar-color: auto) {
+  .anican-filterbar-track::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.anican-filterbar-item {
+  flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+  .anican-toolbar-row {
+    flex-wrap: wrap;
+  }
+
+  .anican-toolbar-search {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+}
+
+/* =============================================
+   Respeto a prefers-reduced-motion
+   ============================================= */
+@media (prefers-reduced-motion: reduce) {
+  .anican-fade-in {
+    animation: none !important;
+  }
+
+  .anican-card-hover:hover,
+  .anican-clickable-badge:hover {
+    transform: none !important;
+  }
+
+  .anican-filterbar-drawer {
+    transform: none !important;
+    transition: opacity 0.15s ease !important;
+  }
+
+  .anican-card-hover,
+  .anican-clickable-badge,
+  .anican-skip-link {
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease !important;
+  }
 }
 
 

@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { Stack, Title, Text, Card, Group, Table, ActionIcon, Center, Loader, Badge, Tooltip } from "@mantine/core";
+import { Stack, Text, Card, Group, Table, ActionIcon, Center, Loader, Badge, Tooltip } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { IconEdit, IconUserPlus } from "@tabler/icons-react";
 import { Navigate } from "react-router-dom";
 import { Button } from "../../../components/UI/Button";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { SearchInput } from "../../../components/UI/SearchInput";
 import { useAuth, type Perfil } from "../../auth/hooks/useAuth";
 import { usePermissions } from "../../auth/hooks/usePermissions";
@@ -42,23 +44,36 @@ export function UsersView() {
     setModalOpened(true);
   };
 
+  const handleSaveRole = async (userId: string, nuevoRol: string) => {
+    await handleUpdateRole(userId, nuevoRol);
+    notifications.show({
+      title: "Rol actualizado",
+      message: `El rol del usuario se actualizó a ${nuevoRol}.`,
+      color: "teal",
+    });
+  };
+
+  const handleSaveNewUser: typeof handleCreateUser = async (
+    nombres,
+    email,
+    password,
+    rol,
+  ) => {
+    await handleCreateUser(nombres, email, password, rol);
+    notifications.show({
+      title: "Usuario creado",
+      message: `Se creó la cuenta de ${nombres} (${rol}).`,
+      color: "teal",
+    });
+  };
+
   return (
     <Stack gap="xl" className="anican-fade-in">
-      <Group justify="space-between" align="center">
-        <div>
-          <Title
-            order={1}
-            style={{
-              letterSpacing: -1,
-              color: "var(--anican-azul-oscuro)",
-            }}
-          >
-            Control de Accesos
-          </Title>
-          <Text c="dimmed">
-            Administra los roles y permisos de los voluntarios y administradores del sistema
-          </Text>
-        </div>
+      <Group justify="space-between" align="center" wrap="wrap" gap="md">
+        <PageTitle
+          title="Control de Accesos"
+          description="Administra los roles y permisos de los voluntarios y administradores del sistema"
+        />
         <Button
           leftSection={<IconUserPlus size={16} />}
           onClick={() => setCreateUserOpened(true)}
@@ -142,6 +157,7 @@ export function UsersView() {
                               <ActionIcon
                                 variant="subtle"
                                 color="blue"
+                                aria-label={`Modificar rol de ${u.nombres}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleEditRole(u);
@@ -167,13 +183,13 @@ export function UsersView() {
         opened={modalOpened}
         onClose={() => setModalOpened(false)}
         usuario={selectedUser}
-        onSave={handleUpdateRole}
+        onSave={handleSaveRole}
       />
 
       <CreateUserModal
         opened={createUserOpened}
         onClose={() => setCreateUserOpened(false)}
-        onSave={handleCreateUser}
+        onSave={handleSaveNewUser}
       />
     </Stack>
   );

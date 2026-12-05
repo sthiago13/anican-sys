@@ -11,6 +11,7 @@ export interface FilterOption {
 export interface FilterDropdownProps {
   buttonType?: typeof IconButton | typeof Button;
   label: string;
+  ariaLabel?: string;
   options: FilterOption[];
   selectedValue: string;
   onSelect: (value: string) => void;
@@ -20,6 +21,7 @@ export interface FilterDropdownProps {
 export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   buttonType: ButtonComponent = Button,
   label,
+  ariaLabel,
   options,
   selectedValue,
   onSelect,
@@ -35,11 +37,15 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
     >
       <Menu.Target>
         {ButtonComponent === IconButton ? (
-          <IconButton icon={icon} color="var(--anican-naranja)" />
+          <IconButton
+            icon={icon}
+            color="orange"
+            aria-label={ariaLabel || label}
+          />
         ) : (
           <Button
             variant="outline"
-            color="var(--anican-naranja)"
+            color="orange"
             radius="md"
             leftSection={icon}
             rightSection={<IconChevronDown size={14} stroke={2} />}
@@ -72,7 +78,7 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
                   : undefined,
               color:
                 selectedValue === option.value
-                  ? "var(--anican-naranja)"
+                  ? "var(--anican-naranja-text)"
                   : undefined,
             }}
           >

@@ -15,10 +15,12 @@ import {
 import { IconLock, IconMail, IconAlertCircle } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../config/supabase";
+import { ThemeToggle } from "../../../components/UI/ThemeToggle";
 import { useBranding } from "../../settings/hooks/useBranding";
 
 const GoldRibbonIcon = ({ size = 32 }: { size?: number }) => (
   <svg
+    aria-hidden="true"
     viewBox="0 0 24 24"
     width={size}
     height={size}
@@ -61,10 +63,13 @@ export const Login: React.FC = () => {
       });
 
       if (authError) {
-        setError(
-          authError.message ||
-            "Error al iniciar sesión. Verifica tus credenciales.",
-        );
+        const rawMsg = authError.message || "";
+        const translatedError = rawMsg.includes("Invalid login credentials")
+          ? "Correo o contraseña incorrectos."
+          : rawMsg.includes("Email not confirmed")
+            ? "Tu correo electrónico aún no ha sido confirmado."
+            : rawMsg || "Error al iniciar sesión. Verifica tus credenciales.";
+        setError(translatedError);
         return;
       }
 
@@ -79,6 +84,7 @@ export const Login: React.FC = () => {
   return (
     <Box
       style={{
+        position: "relative",
         display: "flex",
         minHeight: "100vh",
         width: "100vw",
@@ -88,6 +94,10 @@ export const Login: React.FC = () => {
         padding: 20,
       }}
     >
+      <Box style={{ position: "fixed", top: 20, right: 20, zIndex: 10 }}>
+        <ThemeToggle />
+      </Box>
+
       <Flex
         direction={{ base: "column", md: "row" }}
         style={{
@@ -128,6 +138,8 @@ export const Login: React.FC = () => {
                   <img
                     src={branding.logo_url}
                     alt={branding.nombre_fundacion}
+                    width={44}
+                    height={44}
                     style={{
                       width: "100%",
                       height: "100%",
@@ -142,7 +154,7 @@ export const Login: React.FC = () => {
                 <Text
                   size="xs"
                   fw={800}
-                  c="var(--anican-naranja)"
+                  c="var(--anican-naranja-text)"
                   tt="uppercase"
                   style={{ letterSpacing: "0.06em" }}
                 >
@@ -156,7 +168,7 @@ export const Login: React.FC = () => {
 
             <div>
               <Title
-                order={2}
+                order={1}
                 style={{
                   fontFamily: "var(--font-sans)",
                   fontWeight: 800,
@@ -175,6 +187,8 @@ export const Login: React.FC = () => {
 
             {error && (
               <Alert
+                role="alert"
+                aria-live="polite"
                 icon={<IconAlertCircle size={16} />}
                 title="Error de acceso"
                 color="red"
@@ -188,6 +202,10 @@ export const Login: React.FC = () => {
               <Stack gap="md">
                 <TextInput
                   label="Correo electrónico"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  spellCheck={false}
                   placeholder="ejemplo@anican.org"
                   required
                   leftSection={<IconMail size={16} stroke={1.5} />}
@@ -205,11 +223,16 @@ export const Login: React.FC = () => {
 
                 <PasswordInput
                   label="Contraseña"
+                  name="password"
+                  autoComplete="current-password"
                   placeholder="Tu contraseña segura"
                   required
                   leftSection={<IconLock size={16} stroke={1.5} />}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  visibilityToggleButtonProps={{
+                    "aria-label": "Mostrar u ocultar contraseña",
+                  }}
                   styles={{
                     label: {
                       fontWeight: 600,
@@ -224,13 +247,14 @@ export const Login: React.FC = () => {
                   type="submit"
                   loading={loading}
                   style={{
-                    backgroundColor: "var(--anican-naranja)",
+                    backgroundColor: "var(--anican-naranja-action)",
+                    color: "var(--anican-text-on-brand)",
                     height: 48,
                     borderRadius: 10,
                     fontSize: 16,
                     fontWeight: 600,
                     marginTop: 10,
-                    transition: "all 0.2s ease",
+                    transition: "background-color 0.2s ease, transform 0.15s ease",
                     boxShadow: "0 4px 14px var(--anican-naranja-light)",
                   }}
                 >
@@ -278,7 +302,11 @@ export const Login: React.FC = () => {
                 <img
                   src={branding.logo_url}
                   alt={branding.nombre_fundacion}
+                  width={128}
+                  height={128}
                   style={{
+                    width: "auto",
+                    height: "auto",
                     maxWidth: "100%",
                     maxHeight: "100%",
                     objectFit: "contain",
@@ -291,7 +319,7 @@ export const Login: React.FC = () => {
 
             <div>
               <Title
-                order={1}
+                order={2}
                 style={{
                   fontFamily: "var(--font-sans)",
                   fontWeight: 900,
@@ -322,7 +350,7 @@ export const Login: React.FC = () => {
                 lineHeight: 1.5,
               }}
             >
-              Sistema integral de gestión de pacientes oncopedímetricos,
+              Sistema integral de gestión de pacientes oncopediátricos,
               representantes y donaciones.
             </Text>
 

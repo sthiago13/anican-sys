@@ -25,6 +25,7 @@ import {
 } from "@tabler/icons-react";
 import { Navigate } from "react-router-dom";
 import { Button } from "../../../components/UI/Button";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { StatCard } from "../../../components/UI/StatCard";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useCaja } from "../hooks/useCaja";
@@ -165,7 +166,7 @@ export const CajaView: React.FC = () => {
         <Stack align="center" gap="md">
           <Loader color="orange" size="xl" type="bars" />
           <Text size="sm" c="dimmed">
-            Cargando saldos de caja y tasas de cambio...
+            Cargando saldos de caja y tasas de cambio…
           </Text>
         </Stack>
       </Center>
@@ -175,24 +176,11 @@ export const CajaView: React.FC = () => {
   return (
     <Stack gap="xl" className="anican-fade-in">
       <Group justify="space-between" align="center" wrap="wrap">
-        <div>
-          <Group gap="xs" align="center">
-            <IconWallet size={28} style={{ color: "var(--anican-naranja)" }} />
-            <Title
-              order={1}
-              style={{
-                letterSpacing: -1,
-                color: "var(--anican-azul-oscuro)",
-              }}
-            >
-              Caja
-            </Title>
-          </Group>
-          <Text c="dimmed">
-            Saldos disponibles por moneda y evolución histórica de tasas de
-            cambio
-          </Text>
-        </div>
+        <PageTitle
+          title="Caja"
+          description="Saldos disponibles por moneda y evolución histórica de tasas de cambio"
+          icon={<IconWallet size={28} style={{ color: "var(--anican-naranja)" }} />}
+        />
 
         <Button
           leftSection={<IconRefresh size={16} />}
@@ -263,7 +251,8 @@ export const CajaView: React.FC = () => {
                   style={{ color: "var(--anican-naranja)" }}
                 />
                 <Title
-                  order={3}
+                  order={2}
+                  size="h3"
                   style={{
                     color: "var(--anican-azul-oscuro)",
                     fontSize: 18,

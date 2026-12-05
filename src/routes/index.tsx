@@ -1,23 +1,32 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { MainLayout } from "../components/Layout/MainLayout";
-import { Login } from "../modules/auth/components/Login";
-import { DashboardView } from "../modules/dashboard/components/DashboardView";
-import { PatientsView } from "../modules/patients/components/PatientsView";
-import { RegistrationStepper } from "../modules/patients/components/RegistrationStepper";
-import { DonationsView } from "../modules/donations/components/DonationsView";
-import { SettingsView } from "../modules/settings/components/SettingsView";
-import { ReportsView } from "../modules/reports/components/ReportsView";
-import { DiagnosticsView } from "../modules/diagnostics/components/DiagnosticsView";
-import { UsersView } from "../modules/users/components/UsersView";
-import { AyudasView } from "../modules/ayudas/components/AyudasView";
-import { RepresentativesView } from "../modules/representatives/components/RepresentativesView";
-import { CajaView } from "../modules/caja/components/CajaView";
 import { ProtectedRoute } from "./ProtectedRoute";
+import { LazyPage } from "./LazyPage";
+import { RouteErrorBoundary } from "./RouteErrorBoundary";
+import {
+  Login,
+  DashboardView,
+  PatientsView,
+  RepresentativesView,
+  RegistrationStepper,
+  DonationsView,
+  CajaView,
+  ReportsView,
+  SettingsView,
+  DiagnosticsView,
+  UsersView,
+  AyudasView,
+} from "./lazyPages";
 
 export const router = createBrowserRouter([
   {
     path: "/login",
-    element: <Login />,
+    element: (
+      <LazyPage>
+        <Login />
+      </LazyPage>
+    ),
+    errorElement: <RouteErrorBoundary />,
   },
   {
     path: "/",
@@ -26,50 +35,95 @@ export const router = createBrowserRouter([
         <MainLayout />
       </ProtectedRoute>
     ),
+    errorElement: <RouteErrorBoundary />,
     children: [
       {
         index: true,
-        element: <DashboardView />,
+        element: (
+          <LazyPage>
+            <DashboardView />
+          </LazyPage>
+        ),
       },
       {
         path: "pacientes",
-        element: <PatientsView />,
+        element: (
+          <LazyPage>
+            <PatientsView />
+          </LazyPage>
+        ),
       },
       {
         path: "representantes",
-        element: <RepresentativesView />,
+        element: (
+          <LazyPage>
+            <RepresentativesView />
+          </LazyPage>
+        ),
       },
       {
         path: "registro",
-        element: <RegistrationStepper />,
+        element: (
+          <LazyPage>
+            <RegistrationStepper />
+          </LazyPage>
+        ),
       },
       {
         path: "donaciones",
-        element: <DonationsView />,
+        element: (
+          <LazyPage>
+            <DonationsView />
+          </LazyPage>
+        ),
       },
       {
         path: "caja",
-        element: <CajaView />,
+        element: (
+          <LazyPage>
+            <CajaView />
+          </LazyPage>
+        ),
       },
       {
         path: "reportes",
-        element: <ReportsView />,
+        element: (
+          <LazyPage>
+            <ReportsView />
+          </LazyPage>
+        ),
       },
       {
         path: "configuracion",
-        element: <SettingsView />,
+        element: (
+          <LazyPage>
+            <SettingsView />
+          </LazyPage>
+        ),
       },
       {
         path: "diagnosticos",
-        element: <DiagnosticsView />,
+        element: (
+          <LazyPage>
+            <DiagnosticsView />
+          </LazyPage>
+        ),
       },
       {
         path: "usuarios",
-        element: <UsersView />,
+        element: (
+          <LazyPage>
+            <UsersView />
+          </LazyPage>
+        ),
       },
       {
         path: "ayudas",
-        element: <AyudasView />,
+        element: (
+          <LazyPage>
+            <AyudasView />
+          </LazyPage>
+        ),
       },
       {
         path: "*",

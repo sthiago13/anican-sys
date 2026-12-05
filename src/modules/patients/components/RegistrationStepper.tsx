@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stepper, Group, Stack, Title, Text, Card, Divider } from "@mantine/core";
+import { Stepper, Group, Stack, Card, Divider } from "@mantine/core";
 import { IconUser, IconStethoscope, IconCheck } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../../../components/UI/Button";
+import { PageTitle } from "../../../components/UI/PageTitle";
 import { type Representante, type Diagnostico } from "../types";
 import { supabase } from "../../../config/supabase";
 import { formatLocalDate } from "../../../utils/date";
@@ -12,8 +13,6 @@ import { RepresentativeStep } from "./registration/RepresentativeStep";
 import { PatientStep } from "./registration/PatientStep";
 import { RegistrationSummaryStep } from "./registration/RegistrationSummaryStep";
 import { RegistrationSuccessCard } from "./registration/RegistrationSuccessCard";
-
-import "@mantine/dates/styles.css";
 
 export const RegistrationStepper: React.FC = () => {
   const navigate = useNavigate();
@@ -260,17 +259,10 @@ export const RegistrationStepper: React.FC = () => {
 
   return (
     <Stack gap="xl" className="anican-fade-in">
-      <div>
-        <Title
-          order={1}
-          style={{ letterSpacing: -1, color: "var(--anican-azul-oscuro)" }}
-        >
-          Nuevo Registro
-        </Title>
-        <Text c="dimmed">
-          Registra un representante y su paciente en el sistema Anican
-        </Text>
-      </div>
+      <PageTitle
+        title="Nuevo Registro"
+        description="Registra un representante y su paciente en el sistema Anican"
+      />
 
       <Card withBorder radius="md" p="xl" shadow="sm">
         <Stepper

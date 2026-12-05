@@ -14,6 +14,7 @@ import { SearchInput } from "../../../components/UI/SearchInput";
 import { FilterBar } from "../../../components/UI/FilterSystem/FilterBar";
 import { type FilterConfig } from "../../../components/UI/FilterSystem/types";
 import { formatDate } from "../../../utils/date";
+import { formatMoney, formatUsd } from "../../../utils/currency";
 import { type DonacionEntregada, type EntregadasFilters } from "../types";
 
 interface EntregadasDonationsTabProps {
@@ -45,23 +46,21 @@ export function EntregadasDonationsTab({
 }: EntregadasDonationsTabProps) {
   return (
     <>
-      <Group mb="md" justify="space-between" align="center">
-        <div style={{ flexGrow: 1, maxWidth: 350 }}>
+      <div className="anican-toolbar-row" style={{ marginBottom: 16 }}>
+        <div className="anican-toolbar-search">
           <SearchInput
             placeholder="Buscar egresos por paciente o ayuda..."
             onSearchChange={onSearchChange}
             style={{ width: "100%" }}
           />
         </div>
-        <Group gap="sm">
-          <FilterBar
-            configs={filterConfigs}
-            values={filters}
-            initialValues={initialFilters}
-            onChange={onFiltersChange}
-          />
-        </Group>
-      </Group>
+        <FilterBar
+          configs={filterConfigs}
+          values={filters}
+          initialValues={initialFilters}
+          onChange={onFiltersChange}
+        />
+      </div>
 
       {loading && entregadas.length === 0 ? (
         <Center style={{ height: "30vh" }}>
@@ -73,11 +72,11 @@ export function EntregadasDonationsTab({
             <Table striped highlightOnHover verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th style={{ width: "22%" }}>Beneficiario</Table.Th>
-                  <Table.Th style={{ width: "12%" }}>Fecha</Table.Th>
-                  <Table.Th style={{ width: "22%" }}>Artículo / Ayuda</Table.Th>
-                  <Table.Th style={{ width: "10%" }}>Cantidad</Table.Th>
-                  <Table.Th style={{ width: "18%" }}>
+                  <Table.Th style={{ width: "20%" }}>Beneficiario</Table.Th>
+                  <Table.Th style={{ width: "11%" }}>Fecha</Table.Th>
+                  <Table.Th style={{ width: "20%" }}>Artículo / Ayuda</Table.Th>
+                  <Table.Th style={{ width: "9%" }}>Cantidad</Table.Th>
+                  <Table.Th style={{ width: "16%" }}>
                     Costo Equivalente
                   </Table.Th>
                   <Table.Th style={{ width: "8%", textAlign: "center" }}>
@@ -146,29 +145,30 @@ export function EntregadasDonationsTab({
                       </Table.Td>
                       <Table.Td>
                         {e.moneda === "USD" ? (
-                          <Text size="sm" fw={700} c="teal">
-                            ${" "}
-                            {e.monto_equivalente.toLocaleString("es-ES", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
+                          <Text
+                            size="sm"
+                            fw={700}
+                            c="teal"
+                            style={{ fontVariantNumeric: "tabular-nums" }}
+                          >
+                            {formatUsd(e.monto_equivalente)}
                           </Text>
                         ) : (
                           <Stack gap={0}>
-                            <Text size="sm" fw={700} c="teal">
-                              {e.monto_original.toLocaleString("es-ES", {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}{" "}
-                              {e.moneda}
+                            <Text
+                              size="sm"
+                              fw={700}
+                              c="teal"
+                              style={{ fontVariantNumeric: "tabular-nums" }}
+                            >
+                              {formatMoney(e.monto_original, e.moneda)}
                             </Text>
-                            <Text size="xs" c="dimmed">
-                              Equiv: ${" "}
-                              {e.monto_equivalente.toLocaleString("es-ES", {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}{" "}
-                              USD
+                            <Text
+                              size="xs"
+                              c="dimmed"
+                              style={{ fontVariantNumeric: "tabular-nums" }}
+                            >
+                              Equiv: {formatUsd(e.monto_equivalente, { withCode: true })}
                             </Text>
                           </Stack>
                         )}

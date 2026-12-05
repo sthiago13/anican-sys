@@ -20,6 +20,7 @@ import { IconAlertCircle } from "@tabler/icons-react";
 import { Button } from "../../../components/UI/Button";
 import { supabase } from "../../../config/supabase";
 import { normalizeDateInput, formatLocalDate } from "../../../utils/date";
+import { formatUsd } from "../../../utils/currency";
 import { getErrorMessage } from "../../../utils/error";
 import { COP_FALLBACK, useRates, VES_FALLBACK } from "../hooks/useRates";
 
@@ -375,13 +376,13 @@ function RecibidaForm({
                       {moneda !== "USD" && (
                         <Text size="xs" c="dimmed" fw={600} ta="right">
                           Equivalente contable:{" "}
-                          <strong style={{ color: "var(--anican-teal)" }}>
-                            ${" "}
-                            {equivalenciaUsdCalculada.toLocaleString("es-ES", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}{" "}
-                            USD
+                          <strong
+                            style={{
+                              color: "var(--anican-teal)",
+                              fontVariantNumeric: "tabular-nums",
+                            }}
+                          >
+                            {formatUsd(equivalenciaUsdCalculada, { withCode: true })}
                           </strong>
                         </Text>
                       )}

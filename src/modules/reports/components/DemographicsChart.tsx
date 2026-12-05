@@ -26,6 +26,7 @@ export const DemographicsChart: React.FC<DemographicsChartProps> = ({
   const hasAge = ageData.length > 0;
 
   const totalDiagnosticsCount = diagnosticsData.reduce((sum, d) => sum + d.cantidad, 0);
+  const totalSexCount = sexData.reduce((sum, s) => sum + s.cantidad, 0);
 
   // Asignar colores fijos a los sexos
   const formattedSexData = sexData.map((item) => ({
@@ -72,23 +73,17 @@ export const DemographicsChart: React.FC<DemographicsChartProps> = ({
           </Group>
 
           {hasDiagnostics ? (
-            <Grid align="center">
-              <Grid.Col span={{ base: 12, md: 7 }} className="print-full-width">
-                <BarChart
-                  h={Math.max(220, diagnosticsData.length * 40)}
-                  data={diagnosticsData}
-                  dataKey="label"
-                  orientation="vertical"
-                  yAxisProps={{ width: 190, tickLine: false }}
-                  series={[{ name: "cantidad", color: "teal.6", label: "Pacientes" }]}
-                  gridAxis="y"
-                  valueFormatter={(value) => `${value} ${value === 1 ? "niño" : "niños"}`}
-                  barChartProps={{ margin: { top: 10, right: 25, left: 10, bottom: 0 } }}
-                />
-              </Grid.Col>
-
-             {/*aqui iba algo*/}
-            </Grid>
+            <BarChart
+              h={Math.max(220, diagnosticsData.length * 40)}
+              data={diagnosticsData}
+              dataKey="label"
+              orientation="vertical"
+              yAxisProps={{ width: 190, tickLine: false }}
+              series={[{ name: "cantidad", color: "teal.6", label: "Pacientes" }]}
+              gridAxis="y"
+              valueFormatter={(value) => `${value} ${value === 1 ? "niño" : "niños"}`}
+              barChartProps={{ margin: { top: 10, right: 25, left: 10, bottom: 0 } }}
+            />
           ) : (
             <Group justify="center" align="center" style={{ height: 180 }}>
               <Text c="dimmed" size="sm">
@@ -187,8 +182,7 @@ export const DemographicsChart: React.FC<DemographicsChartProps> = ({
               />
               <Flex direction="column" gap="xs" style={{ flexGrow: 1, paddingLeft: 30 }}>
                 {formattedSexData.map((item) => {
-                  const total = sexData.reduce((sum, s) => sum + s.cantidad, 0);
-                  const porcentaje = total > 0 ? ((item.value / total) * 100).toFixed(1) : "0.0";
+                  const porcentaje = totalSexCount > 0 ? ((item.value / totalSexCount) * 100).toFixed(1) : "0.0";
                   return (
                     <Group key={item.name} justify="space-between" wrap="nowrap">
                       <Group gap="xs" wrap="nowrap">
@@ -205,7 +199,7 @@ export const DemographicsChart: React.FC<DemographicsChartProps> = ({
                           {item.name}
                         </Text>
                       </Group>
-                      <Text size="xs" fw={700} c="dimmed">
+                      <Text size="xs" fw={700} c="dimmed" style={{ fontVariantNumeric: "tabular-nums" }}>
                         {item.value} ({porcentaje}%)
                       </Text>
                     </Group>
